@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Merge a pull request once every check has passed.
+#
+# Usage: scripts/merge [pr-number]   (defaults to the PR for the current branch)
+#
+# Waits for every PR check (fails fast on the first failure), squash-merges,
+# deletes the branch, switches to main, pulls and deletes the local branch.
+# This project does not deploy to Vercel, so there is no Vercel build to wait for.
+set -euo pipefail
+
+pr="${1:-}"
+if [[ -z "$pr" ]]; then
+  pr="$(gh pr view --json number -q .number)"
+fi
+branch="$(gh pr view "$pr" --json headRefName -q .headRefName)"
+state="$(gh pr view "$pr" --json state -q .state)"
+if [[ "$state" != "OPEN" ]]; then
+  echo "PR #$pr is $state, not open." >&2
+  exit 1
+fi
+
+echo "PR #$pr ($branch): waiting for checks to start..."
+for _ in $(seq 1 60); do
+  count="$(gh pr checks "$pr" --json name -q 'length' 2>/dev/null || echo 0)"
+  if [[ "$count" -gt 0 ]]; then break; fi
+  sleep 5
+done
+if [[ "${count:-0}" -eq 0 ]]; then
+  echo "No checks reported on PR #$pr after 5 minutes. Not merging." >&2
+  exit 1
+fi
+
+gh pr checks "$pr" --watch --fail-fast --interval 10
+
+gh pr merge "$pr" --squash --delete-branch
+git switch main
+git pull --ff-only
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git branch -D "$branch"
+fi
+echo "Merged PR #$pr and cleaned up $branch."
