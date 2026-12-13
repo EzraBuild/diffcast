@@ -109,3 +109,27 @@ jobs:
           gh --version | head -1
           printf 'Spike #2 gh --attach test.\n\n![preview](out/preview.gif)\n' > body.md
           gh pr comment ${{ github.event.pull_request.number }} --body-file body.md --attach out/preview.gif
+
+  media-ref:
+    needs: render
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v7
+        with:
+          name: spike-fp32
+          path: out
+      - name: Publish to a hidden ref and comment
+        run: node spikes/media-ref-test.ts ${{ github.event.pull_request.number }} out/preview.gif out/video.mp4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
