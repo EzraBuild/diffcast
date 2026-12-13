@@ -1,0 +1,57 @@
+name: Render benchmark
+
+# Renders the 60-second sample on a free runner and fails if it breaks the budgets
+# in docs/PROJECT.md. Runs when rendering or speech code changes.
+on:
+  pull_request:
+    paths:
+      - "spikes/render-time.ts"
+      - "src/render/**"
+      - "src/tts/**"
+      - "assets/**"
+      - ".github/workflows/render-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/diffcast/models
+          key: kokoro-fp32-v1
+      - name: Render the sample
+        run: node spikes/render-time.ts --dtype fp32 --out out/bench
+      - name: Check budgets
+        run: |
+          node -e '
+            const r = require("./out/bench/timings.json");
+            const problems = [];
+            if (r.timingsMs.total > 180000) problems.push(`took ${r.timingsMs.total} ms (budget 180000)`);
+            if (r.videoBytes > 25e6) problems.push(`video is ${r.videoBytes} bytes (budget 25 MB)`);
+            if (r.gifBytes > 10e6) problems.push(`GIF is ${r.gifBytes} bytes (budget 10 MB)`);
+            console.log(JSON.stringify(r, null, 2));
+            if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
+          '
+          {
+            echo '### Render benchmark'
+            echo '```json'
+            cat out/bench/timings.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: render-benchmark
+          path: out/bench
+          retention-days: 14
