@@ -1,0 +1,30 @@
+{
+  "name": "diffcast",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Every pull request gets a 60-second narrated video walkthrough.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
