@@ -1,12 +1,14 @@
 /** Micro-benchmark: raw frame pipe throughput and x264 speed. node spikes/encoder-bench.ts */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdirSync } from "node:fs";
 import { ffmpegPath } from "../src/render/ffmpeg.ts";
 
 const W = 1920;
 const H = 1080;
 const N = 300;
 const frame = Buffer.alloc(W * H * 4, 7);
+mkdirSync("out", { recursive: true });
 
 async function run(name: string, outArgs: string[], pixFmt = "rgba", bytes = W * H * 4) {
   const p = spawn(

@@ -77,10 +77,17 @@ export class FrameEncoder {
       this.stderr = (this.stderr + d.toString()).slice(-4000);
     });
     this.closed = once(this.proc, "close") as Promise<[number | null]>;
+    // If FFmpeg exits early, writes fail with EPIPE. Keep that from crashing the process;
+    // finish() reports FFmpeg's own error instead.
+    this.proc.stdin.on("error", () => {});
   }
 
   /** Writes one frame. The buffer is copied, so the caller may draw over it right away. */
   async write(rgba: Buffer): Promise<void> {
+    if (this.proc.exitCode !== null || this.proc.stdin.destroyed) {
+      await this.finish();
+      throw new Error("FFmpeg stopped before all frames were written");
+    }
     if (!this.proc.stdin.write(Buffer.from(rgba))) {
       await Promise.race([once(this.proc.stdin, "drain"), this.closed]);
     }
