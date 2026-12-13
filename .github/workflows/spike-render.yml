@@ -1,0 +1,111 @@
+name: Spike - render time
+
+on:
+  pull_request:
+    paths:
+      - "spikes/**"
+      - "src/render/**"
+      - "src/tts/**"
+      - ".github/workflows/spike-render.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dtype: [q8, fp32]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install (timed)
+        run: |
+          start=$(date +%s)
+          pnpm install --frozen-lockfile
+          echo "INSTALL_S=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        id: models
+        with:
+          path: ~/.cache/diffcast/models
+          key: kokoro-${{ matrix.dtype }}-v1
+      - name: Machine
+        run: nproc && free -g && df -h / | tail -1
+      - name: Encoder benchmark
+        run: node spikes/encoder-bench.ts
+      - name: Render spike
+        run: node spikes/render-time.ts --dtype ${{ matrix.dtype }} --out out/spike
+      - name: Summary
+        run: |
+          {
+            echo "### ${{ matrix.dtype }} (model cache hit: ${{ steps.models.outputs.cache-hit || 'false' }}, install ${INSTALL_S}s)"
+            echo '```json'
+            cat out/spike/timings.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spike-${{ matrix.dtype }}
+          path: out/spike
+          retention-days: 7
+
+  attach-read:
+    # Least privilege: can the token upload attachments without contents: write?
+    needs: render
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: spike-q8
+          path: out
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Upload with the Actions token
+        run: |
+          node spikes/upload-test.ts ${{ github.event.pull_request.number }} out/preview.gif out/video.mp4 "contents: read"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  attach-write:
+    needs: render
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: spike-q8
+          path: out
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Upload with the Actions token
+        run: |
+          node spikes/upload-test.ts ${{ github.event.pull_request.number }} out/preview.gif out/video.mp4 "contents: write"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Same test through gh --attach
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh --version | head -1
+          printf 'Spike #2 gh --attach test.\n\n![preview](out/preview.gif)\n' > body.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file body.md --attach out/preview.gif
