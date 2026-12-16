@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { InputError, missingKey, readInputs } from "../src/action/inputs.ts";
+
+const base = { DIFFCAST_GITHUB_TOKEN: "t" };
+
+describe("readInputs", () => {
+  it("has safe defaults", () => {
+    expect(readInputs(base)).toMatchObject({
+      provider: "anthropic",
+      storage: "ref",
+      label: "diffcast",
+      command: "/diffcast",
+      requireLabel: true,
+      failOnError: false,
+    });
+  });
+
+  it("picks the provider from the key that is set, Anthropic first", () => {
+    expect(readInputs({ ...base, DIFFCAST_GOOGLE_API_KEY: "g" }).provider).toBe("google");
+    const both = { ...base, DIFFCAST_GOOGLE_API_KEY: "g", DIFFCAST_ANTHROPIC_API_KEY: "a" };
+    expect(readInputs(both).provider).toBe("anthropic");
+    expect(readInputs({ ...both, DIFFCAST_PROVIDER: "google" }).provider).toBe("google");
+  });
+
+  it("treats empty strings from action.yml as unset", () => {
+    const empty = { ...base, DIFFCAST_STORAGE: "", DIFFCAST_REQUIRE_LABEL: "", DIFFCAST_MODEL: "" };
+    const i = readInputs(empty);
+    expect(i.storage).toBe("ref");
+    expect(i.requireLabel).toBe(true);
+    expect(i.model).not.toBe("");
+  });
+
+  it("rejects bad values and a missing token", () => {
+    expect(() => readInputs({ ...base, DIFFCAST_PROVIDER: "openai" })).toThrow(InputError);
+    expect(() => readInputs({ ...base, DIFFCAST_STORAGE: "dropbox" })).toThrow(InputError);
+    expect(() => readInputs({})).toThrow(InputError);
+  });
+});
+
+describe("missingKey", () => {
+  it("names the secret to add", () => {
+    expect(missingKey(readInputs(base))).toContain("ANTHROPIC_API_KEY");
+    expect(missingKey(readInputs({ ...base, DIFFCAST_PROVIDER: "google" }))).toContain("GOOGLE_");
+  });
+
+  it("is satisfied by the right key, or by a script file", () => {
+    expect(missingKey(readInputs({ ...base, DIFFCAST_ANTHROPIC_API_KEY: "a" }))).toBeUndefined();
+    expect(missingKey(readInputs({ ...base, DIFFCAST_SCRIPT_FILE: "s.json" }))).toBeUndefined();
+  });
+});

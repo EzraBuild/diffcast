@@ -1,0 +1,73 @@
+import { readFile } from "node:fs/promises";
+import * as core from "@actions/core";
+import { Octokit } from "@octokit/rest";
+import { StatusComment } from "./action/comment.ts";
+import { resolveTrigger } from "./action/event.ts";
+import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
+import { canWrite } from "./action/permission.ts";
+import { VERSION } from "./version.ts";
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Link to this workflow run, for error messages. */
+function runUrl(): string | undefined {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+  if (!GITHUB_SERVER_URL || !GITHUB_REPOSITORY || !GITHUB_RUN_ID) return undefined;
+  return `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+}
+
+async function skip(reason: string, explain?: string): Promise<void> {
+  core.setOutput("status", "skipped");
+  if (explain) core.notice(explain);
+  await core.summary.addHeading("Diffcast", 3).addRaw(`Skipped: ${reason}.`, true).write();
+}
+
+/**
+ * A failed video is always explained in the comment and in an annotation. It only fails the
+ * job when fail-on-error is set, so a missing video never blocks a merge by surprise.
+ */
+async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promise<void> {
+  const log = runUrl();
+  core.setOutput("status", "failed");
+  try {
+    await comment.status(`Could not make a video: ${message(err)}${log ? ` ([log](${log}))` : ""}`);
+    core.setOutput("comment-url", comment.url ?? "");
+  } catch (e) {
+    core.error(`Could not update the PR comment either: ${message(e)}`);
+  }
+  if (inputs.failOnError) core.setFailed(message(err));
+  else core.error(`Diffcast could not make a video: ${message(err)}`);
+}
+
+async function main(): Promise<void> {
+  const inputs = readInputs();
+  const eventName = process.env.GITHUB_EVENT_NAME ?? "";
+  const eventPath = process.env.GITHUB_EVENT_PATH;
+  const payload: unknown = eventPath ? JSON.parse(await readFile(eventPath, "utf8")) : {};
+  const [owner = "", repo = ""] = (process.env.GITHUB_REPOSITORY ?? "").split("/");
+
+  const trigger = resolveTrigger(eventName, payload, inputs);
+  core.info(`Diffcast ${VERSION}: ${eventName} -> ${trigger.kind} (${trigger.reason})`);
+  if (trigger.kind === "skip") return skip(trigger.reason, trigger.explain);
+
+  const octokit = new Octokit({ auth: inputs.githubToken, userAgent: `diffcast/${VERSION}` });
+  if (trigger.requestedBy && !(await canWrite(octokit, owner, repo, trigger.requestedBy)))
+    return skip(`${trigger.requestedBy} does not have write access`);
+
+  const comment = new StatusComment(octokit, owner, repo, trigger.pr);
+  try {
+    await comment.load();
+    const keyProblem = missingKey(inputs);
+    if (keyProblem) throw new Error(keyProblem);
+    await comment.status(
+      `Making a 60-second walkthrough (${trigger.reason}). This comment updates when it is ready.`,
+    );
+    core.setOutput("comment-url", comment.url ?? "");
+    core.setOutput("status", "running");
+  } catch (err) {
+    await fail(inputs, comment, err);
+  }
+}
+
+// Anything thrown here happened before there was a PR to comment on (bad inputs, no event).
+main().catch((err: unknown) => core.setFailed(message(err)));

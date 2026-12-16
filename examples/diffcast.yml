@@ -1,0 +1,40 @@
+# Copy to .github/workflows/diffcast.yml.
+# Label a PR "diffcast", or comment "/diffcast" on it, to get a 60-second video.
+name: Diffcast
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  issue_comment:
+    types: [created]
+
+# A new push cancels the video still being made for the old one. Events that won't make
+# a video (other labels, other comments, people outside the repo) get their own group, so
+# they never cancel one.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'issue_comment' && !(startsWith(github.event.comment.body, '/diffcast')
+    && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    || github.event.action == 'labeled' && github.event.label.name != 'diffcast')
+    && format('diffcast-skip-{0}', github.run_id)
+    || format('diffcast-{0}', github.event.pull_request.number || github.event.issue.number) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # only to store the preview in a hidden ref; use storage: artifact for read-only
+  pull-requests: write # to post and update the comment
+
+jobs:
+  diffcast:
+    if: >-
+      github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'diffcast')
+      || github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: EzraBuild/diffcast@v1
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # or Gemini, which has a free tier. Google may use free-tier content to improve
+          # its products, so use a paid key for private code:
+          # google-api-key: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
