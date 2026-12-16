@@ -1,0 +1,76 @@
+export type Provider = "anthropic" | "google" | "claude-cli";
+export type Storage = "ref" | "artifact";
+
+export interface Inputs {
+  githubToken: string;
+  provider: Provider;
+  model: string;
+  anthropicApiKey: string;
+  googleApiKey: string;
+  voice: string;
+  storage: Storage;
+  uploadToken: string;
+  label: string;
+  command: string;
+  requireLabel: boolean;
+  failOnError: boolean;
+  /** Testing and demos: render this script file instead of asking a model. */
+  scriptFile: string;
+}
+
+export const DEFAULT_MODELS: Record<Provider, string> = {
+  anthropic: "claude-opus-5-5",
+  google: "gemini-3.8-flash",
+  "claude-cli": "claude-opus-5-5",
+};
+
+export class InputError extends Error {}
+
+const bool = (v: string | undefined, d: boolean) =>
+  v === undefined || v.trim() === "" ? d : /^(true|yes|1|on)$/i.test(v.trim());
+
+/** Reads the Action inputs from DIFFCAST_* environment variables (set in action.yml). */
+export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
+  const get = (k: string) => (env[`DIFFCAST_${k}`] ?? "").trim();
+  const anthropicApiKey = get("ANTHROPIC_API_KEY") || (env.ANTHROPIC_API_KEY ?? "").trim();
+  const googleApiKey = get("GOOGLE_API_KEY") || (env.GOOGLE_GENERATIVE_AI_API_KEY ?? "").trim();
+  const scriptFile = get("SCRIPT_FILE");
+
+  let provider = get("PROVIDER") as Provider | "";
+  if (!provider) provider = anthropicApiKey ? "anthropic" : googleApiKey ? "google" : "anthropic";
+  if (!["anthropic", "google", "claude-cli"].includes(provider))
+    throw new InputError(`provider must be anthropic or google, not "${provider}"`);
+
+  const storage = (get("STORAGE") || "ref") as Storage;
+  if (!["ref", "artifact"].includes(storage))
+    throw new InputError(`storage must be ref or artifact, not "${storage}"`);
+
+  const githubToken = get("GITHUB_TOKEN") || (env.GITHUB_TOKEN ?? "").trim();
+  if (!githubToken) throw new InputError("github-token is empty");
+
+  return {
+    githubToken,
+    provider,
+    model: get("MODEL") || DEFAULT_MODELS[provider],
+    anthropicApiKey,
+    googleApiKey,
+    voice: get("VOICE") || "af_heart",
+    storage,
+    uploadToken: get("UPLOAD_TOKEN"),
+    label: get("LABEL") || "diffcast",
+    command: get("COMMAND") || "/diffcast",
+    requireLabel: bool(env.DIFFCAST_REQUIRE_LABEL, true),
+    failOnError: bool(env.DIFFCAST_FAIL_ON_ERROR, false),
+    scriptFile,
+  };
+}
+
+/** The key the chosen provider needs, or a message saying which secret to add. */
+export function missingKey(inputs: Inputs): string | undefined {
+  if (inputs.scriptFile || inputs.provider === "claude-cli") return undefined;
+  if (inputs.provider === "anthropic" && !inputs.anthropicApiKey)
+    return "No Anthropic API key. Add an ANTHROPIC_API_KEY secret and pass it as `anthropic-api-key`, or use Gemini with `google-api-key` (it has a free tier, but Google may use free-tier content to improve its products).";
+  if (inputs.provider === "google" && !inputs.googleApiKey)
+    return "No Google AI key. Add a GOOGLE_GENERATIVE_AI_API_KEY secret and pass it as `google-api-key`.";
+  return undefined;
+}

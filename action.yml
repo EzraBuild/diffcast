@@ -1,0 +1,112 @@
+name: Diffcast
+description: Every pull request gets a 60-second narrated video walkthrough, made in your own CI.
+author: EzraBuild
+branding:
+  icon: film
+  color: orange
+
+inputs:
+  github-token:
+    description: Token used to read the PR, comment, and store the preview. Needs pull-requests write, and contents write for storage "ref".
+    default: ${{ github.token }}
+  anthropic-api-key:
+    description: Anthropic API key for Claude (the default provider).
+    required: false
+  google-api-key:
+    description: Google AI Studio key for Gemini. The free tier works, but Google may use free-tier content to improve its products, so use a paid key for private code.
+    required: false
+  provider:
+    description: anthropic or google. Defaults to whichever key is set, Anthropic first.
+    required: false
+  model:
+    description: Model id. Defaults to claude-opus-5-5 (Anthropic) or gemini-3.8-flash (Google).
+    required: false
+  voice:
+    description: Kokoro voice id.
+    default: af_heart
+  storage:
+    description: Where the GIF and MP4 go. "ref" (hidden git ref, needs contents write) or "artifact" (workflow artifact only, no GIF in the comment).
+    default: ref
+  upload-token:
+    description: Optional user token (classic PAT or OAuth) to attach the video to the comment as an inline player.
+    required: false
+  label:
+    description: Label that opts a PR in.
+    default: diffcast
+  command:
+    description: Comment command that makes a video on demand.
+    default: /diffcast
+  require-label:
+    description: Only make videos for PRs with the label (or on the comment command).
+    default: "true"
+  fail-on-error:
+    description: Fail the job when the video cannot be made. The comment always explains what happened.
+    default: "false"
+  script-file:
+    description: Testing and demos. Render this scene list instead of calling a model.
+    required: false
+
+outputs:
+  status:
+    description: done, skipped, text-only or failed.
+    value: ${{ steps.run.outputs.status }}
+  comment-url:
+    description: URL of the Diffcast comment.
+    value: ${{ steps.run.outputs.comment-url }}
+  video-path:
+    description: Path of the MP4 on the runner.
+    value: ${{ steps.run.outputs.video-path }}
+  gif-path:
+    description: Path of the GIF preview on the runner.
+    value: ${{ steps.run.outputs.gif-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node 24
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Dependency cache key
+      id: key
+      shell: bash
+      run: echo "deps=diffcast-deps-${{ runner.os }}-${{ runner.arch }}-$(sha256sum "$GITHUB_ACTION_PATH/pnpm-lock.yaml" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore dependencies
+      id: deps
+      uses: actions/cache@v6
+      with:
+        path: ${{ github.action_path }}/node_modules
+        key: ${{ steps.key.outputs.deps }}
+
+    - name: Install dependencies
+      if: steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx --yes pnpm@10.34.5 install --frozen-lockfile --prod
+
+    - name: Restore speech model
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/diffcast/models
+        key: diffcast-kokoro-fp32-v1
+
+    - name: Make the video
+      id: run
+      shell: bash
+      env:
+        DIFFCAST_GITHUB_TOKEN: ${{ inputs.github-token }}
+        DIFFCAST_ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        DIFFCAST_GOOGLE_API_KEY: ${{ inputs.google-api-key }}
+        DIFFCAST_PROVIDER: ${{ inputs.provider }}
+        DIFFCAST_MODEL: ${{ inputs.model }}
+        DIFFCAST_VOICE: ${{ inputs.voice }}
+        DIFFCAST_STORAGE: ${{ inputs.storage }}
+        DIFFCAST_UPLOAD_TOKEN: ${{ inputs.upload-token }}
+        DIFFCAST_LABEL: ${{ inputs.label }}
+        DIFFCAST_COMMAND: ${{ inputs.command }}
+        DIFFCAST_REQUIRE_LABEL: ${{ inputs.require-label }}
+        DIFFCAST_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+        DIFFCAST_SCRIPT_FILE: ${{ inputs.script-file }}
+      run: node "$GITHUB_ACTION_PATH/src/main.ts"
