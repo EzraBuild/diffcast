@@ -1,3 +1,4 @@
+import { pickHunks } from "./rank.ts";
 import type { Hunk, HunkLine, PullRequestContext } from "./types.ts";
 
 export interface ShownHunk {
@@ -22,6 +23,10 @@ export interface FormatOptions {
   maxBodyChars?: number;
 }
 
+/** Very long lines (inline data, minified code) are cut for the model; the video clips them too. */
+const MAX_LINE = 240;
+const clipLine = (s: string) => (s.length > MAX_LINE ? `${s.slice(0, MAX_LINE)} [...]` : s);
+
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n[...cut]` : s);
 
 function renderRows(rows: HunkLine[]): string {
@@ -29,9 +34,19 @@ function renderRows(rows: HunkLine[]): string {
     .map((l, i) => {
       const n = String(i + 1).padStart(3, " ");
       const sign = l.kind === "add" ? "+" : l.kind === "del" ? "-" : " ";
-      return `${n} ${sign} ${l.text}`;
+      return `${n} ${sign} ${clipLine(l.text)}`;
     })
     .join("\n");
+}
+
+function renderHunk(h: Hunk, rows: HunkLine[]): string {
+  const out = [`\n### [ref: ${h.id}] ${h.file} ${h.header}`];
+  if (h.around?.before.length)
+    out.push("(unchanged code above)", ...h.around.before.map((l) => `      ${clipLine(l)}`));
+  out.push(renderRows(rows));
+  if (h.around?.after.length)
+    out.push("(unchanged code below)", ...h.around.after.map((l) => `      ${clipLine(l)}`));
+  return out.join("\n");
 }
 
 /** Renders the PR for the model: metadata first, then the most important hunks within budget. */
@@ -76,15 +91,7 @@ export function formatContext(ctx: PullRequestContext, opts: FormatOptions = {})
 
   // Pick hunks by importance until the budget is spent, then print them in file order.
   const all = ctx.files.flatMap((f) => f.hunks);
-  const byScore = [...all].sort((a, b) => b.score - a.score);
-  const picked = new Set<string>();
-  let used = 0;
-  for (const h of byScore) {
-    const cost = Math.min(h.lines.length, maxRows) * 60 + 120;
-    if (used + cost > diffBudget && picked.size > 0) continue;
-    picked.add(h.id);
-    used += cost;
-  }
+  const picked = pickHunks(all, diffBudget, (h) => renderHunk(h, h.lines.slice(0, maxRows)).length);
 
   const shown = new Map<string, ShownHunk>();
   const omitted: Hunk[] = [];
@@ -97,8 +104,7 @@ export function formatContext(ctx: PullRequestContext, opts: FormatOptions = {})
     const rows = h.lines.slice(0, maxRows);
     const truncated = h.lines.length > maxRows;
     shown.set(h.id, { hunk: h, rows, truncated });
-    parts.push(`\n### [ref: ${h.id}] ${h.file} ${h.header}`);
-    parts.push(renderRows(rows));
+    parts.push(renderHunk(h, rows));
     if (truncated) parts.push(`[${h.lines.length - maxRows} more rows not shown]`);
   }
   if (omitted.length) {

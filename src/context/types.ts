@@ -19,10 +19,23 @@ export interface Hunk {
   deletions: number;
   /** Importance; higher is more worth showing. */
   score: number;
+  /** A little unchanged code around the hunk, for the most important hunks only. */
+  around?: { before: string[]; after: string[] };
 }
 
 export type SkipReason =
-  "lockfile" | "generated" | "vendored" | "binary" | "too-large" | "no-patch";
+  | "lockfile"
+  | "generated"
+  | "vendored"
+  | "binary"
+  /** May hold secrets (.env, private keys): never sent to the model or shown. */
+  | "sensitive"
+  /** GitHub left the diff out because it is too big. */
+  | "too-large"
+  /** Nothing to show: a rename, a mode change or an empty file. */
+  | "no-patch";
+
+export type FileKind = "source" | "test" | "docs" | "config" | "ci" | "other";
 
 export interface FileChange {
   path: string;
@@ -36,9 +49,15 @@ export interface FileChange {
   hunks: Hunk[];
 }
 
-export type FileKind = "source" | "test" | "docs" | "config" | "ci" | "other";
-
-export type PrShape = "normal" | "huge" | "docs-only" | "lockfile-only" | "binary-only" | "empty";
+export type PrShape =
+  | "normal"
+  | "huge"
+  | "docs-only"
+  | "lockfile-only"
+  | "binary-only"
+  /** Every file was skipped, for mixed or other reasons. */
+  | "nothing-to-show"
+  | "empty";
 
 export interface PullRequestContext {
   repo: string;
@@ -58,4 +77,6 @@ export interface PullRequestContext {
   additions: number;
   deletions: number;
   shape: PrShape;
+  /** Things that could not be read (missing permission, too many files), for the log. */
+  notes: string[];
 }
