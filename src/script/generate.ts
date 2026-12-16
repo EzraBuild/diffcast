@@ -1,63 +1,77 @@
 import { formatContext, type PromptContext } from "../context/format.ts";
 import type { PullRequestContext } from "../context/types.ts";
-import type { ScriptModel } from "./models/types.ts";
-import { repairPrompt, SYSTEM_PROMPT, userPrompt } from "./prompt.ts";
-import { Script, scriptJsonSchema } from "./schema.ts";
-import { validateScript } from "./validate.ts";
+import type { ScriptModel, Usage } from "./models/types.ts";
+import { repairFeedback, SYSTEM_PROMPT, TASK, wrapContext } from "./prompt.ts";
+import { Script } from "./schema.ts";
+import { normalizeScript, type Problem, pruneScript, validateScript } from "./validate.ts";
 
 export interface GenerateResult {
   script: Script;
   prompt: PromptContext;
-  attempts: number;
-  /** Problems still present after the repair attempt. Empty means the script passed. */
-  errors: string[];
-  firstErrors: string[];
-  costUsd: number;
+  turns: number;
+  usage: Usage;
+  /** What each turn got wrong, for the log and the eval. The last is empty when all passed. */
+  history: string[][];
+  /** Claims cut because they still failed after the repairs. */
+  cut: string[];
 }
 
 export class ScriptError extends Error {
-  readonly errors: string[];
-  constructor(message: string, errors: string[]) {
-    super(message);
-    this.errors = errors;
+  override readonly name = "ScriptError";
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(`The script did not pass the accuracy checks: ${problems.slice(0, 3).join("; ")}`);
+    this.problems = problems;
   }
 }
 
-/** Asks the model for a script, checks it, and gives it one chance to fix what failed. */
+/**
+ * Asks the model for a script and checks every claim against the PR. It gets `maxRepairs`
+ * turns to fix what fails. Whatever still fails is cut, and the rest must pass on its own.
+ */
 export async function generateScript(
   model: ScriptModel,
   ctx: PullRequestContext,
   opts: { maxRepairs?: number } = {},
 ): Promise<GenerateResult> {
+  const maxTurns = 1 + (opts.maxRepairs ?? 2);
   const prompt = formatContext(ctx);
-  const jsonSchema = scriptJsonSchema();
-  let costUsd = 0;
-  let res = await model.generate({
-    system: SYSTEM_PROMPT,
-    prompt: userPrompt(prompt.text),
-    jsonSchema,
-  });
-  costUsd += res.costUsd ?? 0;
-  let parsed = Script.safeParse(res.object);
-  let errors = parsed.success
-    ? validateScript(parsed.data, ctx, prompt)
-    : parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
-  const firstErrors = errors;
-  let attempts = 1;
-  const maxRepairs = opts.maxRepairs ?? 1;
-  while (errors.length > 0 && attempts <= maxRepairs) {
-    res = await model.generate({
-      system: SYSTEM_PROMPT,
-      prompt: repairPrompt(prompt.text, res.object, errors),
-      jsonSchema,
-    });
-    costUsd += res.costUsd ?? 0;
-    attempts++;
-    parsed = Script.safeParse(res.object);
-    errors = parsed.success
-      ? validateScript(parsed.data, ctx, prompt)
-      : parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  const base = { system: SYSTEM_PROMPT, context: wrapContext(prompt.text), task: TASK };
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+  const history: string[][] = [];
+
+  /** The draft with the fewest problems; a repair can make things worse. */
+  let best: { script: Script; problems: Problem[] } | undefined;
+  let previous: { output: unknown; feedback: string } | undefined;
+  for (let turn = 1; turn <= maxTurns; turn++) {
+    const res = await model.generate(previous ? { ...base, previous } : base);
+    usage.inputTokens += res.usage.inputTokens;
+    usage.outputTokens += res.usage.outputTokens;
+    usage.cachedTokens += res.usage.cachedTokens;
+
+    const parsed = Script.safeParse(res.object);
+    const script = parsed.success ? normalizeScript(parsed.data, prompt) : undefined;
+    const problems: Problem[] = script
+      ? validateScript(script, ctx, prompt)
+      : (parsed.error?.issues ?? []).map((i) => ({
+          message: `${i.path.join(".")}: ${i.message}`,
+        }));
+    const messages = problems.map((p) => p.message);
+    history.push(messages);
+    if (script) {
+      if (problems.length === 0) return { script, prompt, turns: turn, usage, history, cut: [] };
+      if (!best || problems.length < best.problems.length) best = { script, problems };
+    }
+    previous = { output: res.object, feedback: repairFeedback(messages) };
   }
-  if (!parsed.success) throw new ScriptError("The model did not return a valid scene list", errors);
-  return { script: parsed.data, prompt, attempts, errors, firstErrors, costUsd };
+
+  const pruned = best && pruneScript(best.script, best.problems);
+  if (best && pruned) {
+    const left = validateScript(pruned, ctx, prompt);
+    if (left.length === 0) {
+      const cut = best.problems.map((p) => p.message);
+      return { script: pruned, prompt, turns: maxTurns, usage, history, cut };
+    }
+  }
+  throw new ScriptError(best?.problems.map((p) => p.message) ?? history.at(-1) ?? []);
 }

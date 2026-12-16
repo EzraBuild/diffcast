@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Keep this schema plain. Claude's structured outputs reject minimum, maximum, minLength,
+// maxItems and similar keywords with a 400, and z.number().int() adds minimum and maximum.
+// Limits belong in the descriptions (for the model) and in validate.ts (for us).
+
 /**
  * A ref is what a sentence is based on: a hunk id ("h3"), or "pr" (title and description),
  * "issue" (linked issue), "commits" or "ci".
@@ -25,7 +29,7 @@ export const Scene = z.object({
     .describe("Dimmed second phrase after the headline, at most 8 words, or empty."),
   hunk: z.string().describe('code: the hunk id on screen. Other scenes: "".'),
   focus: z
-    .array(z.object({ from: z.number().int(), to: z.number().int() }))
+    .array(z.object({ from: z.number(), to: z.number() }))
     .describe(
       "code: row ranges to zoom into, in narration order, 1 to 3 ranges. Other scenes: [].",
     ),
@@ -45,7 +49,7 @@ export const Script = z.object({
   summary: z
     .string()
     .describe("One or two plain sentences for the PR comment: what changed and why."),
-  scenes: z.array(Scene).describe("3 to 7 scenes. The first is the intro."),
+  scenes: z.array(Scene).describe("3 to 8 scenes. The first is the intro."),
 });
 
 export type Sentence = z.infer<typeof Sentence>;
