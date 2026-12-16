@@ -5,7 +5,8 @@ name: Render benchmark
 on:
   pull_request:
     paths:
-      - "spikes/render-time.ts"
+      - "scripts/benchmark.ts"
+      - "test/fixtures/**"
       - "src/render/**"
       - "src/tts/**"
       - "assets/**"
@@ -31,19 +32,12 @@ jobs:
         with:
           path: ~/.cache/diffcast/models
           key: kokoro-fp32-v1
-      - name: Render the sample
-        run: node spikes/render-time.ts --dtype fp32 --out out/bench
-      - name: Check budgets
+      - name: Render the sample and check the budgets
         run: |
-          node -e '
-            const r = require("./out/bench/timings.json");
-            const problems = [];
-            if (r.timingsMs.total > 180000) problems.push(`took ${r.timingsMs.total} ms (budget 180000)`);
-            if (r.videoBytes > 25e6) problems.push(`video is ${r.videoBytes} bytes (budget 25 MB)`);
-            if (r.gifBytes > 10e6) problems.push(`GIF is ${r.gifBytes} bytes (budget 10 MB)`);
-            console.log(JSON.stringify(r, null, 2));
-            if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
-          '
+          node scripts/benchmark.ts out/bench
+      - name: Summary
+        if: always()
+        run: |
           {
             echo '### Render benchmark'
             echo '```json'
