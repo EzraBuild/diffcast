@@ -20,7 +20,9 @@ export function refTexts(ctx: PullRequestContext, shown: PromptContext): Map<str
       `${ctx.ci.passed} passed ${ctx.ci.failed} failed ${ctx.ci.pending} pending ${ctx.ci.failedNames.join(" ")}`,
     );
   for (const [id, s] of shown.shown) {
-    m.set(id, `${s.hunk.file}\n${s.hunk.header}\n${s.rows.map((r) => r.text).join("\n")}`);
+    const { before = [], after = [] } = s.hunk.around ?? {};
+    const code = [...before, ...s.rows.map((r) => r.text), ...after].join("\n");
+    m.set(id, `${s.hunk.file}\n${s.hunk.header}\n${code}`);
   }
   return m;
 }

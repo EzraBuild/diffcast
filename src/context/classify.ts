@@ -29,9 +29,13 @@ const GENERATED =
 
 const VENDORED = /(^|\/)(vendor|node_modules|third_party|third-party|\.yarn|bower_components)\//i;
 
+const SENSITIVE_FILE =
+  /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.pypirc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|credentials(\.json)?|service-account[^/]*\.json)$|\.(pem|key|p12|pfx|keystore|jks)$/i;
+
 /** Why a file should be listed but not narrated, or undefined to keep it. */
 export function skipReason(path: string): SkipReason | undefined {
   const base = path.split("/").pop()?.toLowerCase() ?? "";
+  if (SENSITIVE_FILE.test(path)) return "sensitive";
   if (LOCKFILES.has(base) || base.endsWith(".lock")) return "lockfile";
   if (BINARY_EXT.test(path)) return "binary";
   if (VENDORED.test(path)) return "vendored";
@@ -49,7 +53,7 @@ export function fileKind(path: string): FileKind {
     /(^|\/)test_[^/]+\.py$/.test(p)
   )
     return "test";
-  if (/\.(md|mdx|rst|txt|adoc)$/.test(p) || p.startsWith("docs/") || p.includes("/docs/"))
+  if (/\.(md|mdx|rst|txt|adoc|[1-9])$/.test(p) || p.startsWith("docs/") || p.includes("/docs/"))
     return "docs";
   if (
     /\.(json|ya?ml|toml|ini|cfg|conf|env\.example|properties|xml|lock)$/.test(p) ||
