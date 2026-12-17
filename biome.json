@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!docs/PROJECT.md", "!CLAUDE.md"]
+    "includes": ["**", "!docs/PROJECT.md", "!CLAUDE.md", "!docs/eval"]
   },
   "formatter": {
     "enabled": true,
