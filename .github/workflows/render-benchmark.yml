@@ -6,9 +6,11 @@ on:
   pull_request:
     paths:
       - "scripts/benchmark.ts"
+      - "scripts/make.ts"
       - "test/fixtures/**"
       - "src/render/**"
       - "src/tts/**"
+      - "src/pipeline.ts"
       - "assets/**"
       - ".github/workflows/render-benchmark.yml"
   workflow_dispatch:
@@ -35,6 +37,10 @@ jobs:
       - name: Render the sample and check the budgets
         run: |
           node scripts/benchmark.ts out/bench
+      - name: Make the video of a real pull request
+        run: node scripts/make.ts BurntSushi/ripgrep#3627 test/fixtures/scripts/ripgrep-3627.json --out out/bench/real
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Summary
         if: always()
         run: |
