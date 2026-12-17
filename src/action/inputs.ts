@@ -1,5 +1,6 @@
 export type Provider = "anthropic" | "google" | "claude-cli";
 export type Storage = "ref" | "artifact";
+export type Theme = "dark" | "light";
 
 export interface Inputs {
   githubToken: string;
@@ -8,6 +9,7 @@ export interface Inputs {
   anthropicApiKey: string;
   googleApiKey: string;
   voice: string;
+  theme: Theme;
   storage: Storage;
   uploadToken: string;
   label: string;
@@ -45,6 +47,10 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
   if (!["ref", "artifact"].includes(storage))
     throw new InputError(`storage must be ref or artifact, not "${storage}"`);
 
+  const theme = (get("THEME") || "dark") as Theme;
+  if (!["dark", "light"].includes(theme))
+    throw new InputError(`theme must be dark or light, not "${theme}"`);
+
   const githubToken = get("GITHUB_TOKEN") || (env.GITHUB_TOKEN ?? "").trim();
   if (!githubToken) throw new InputError("github-token is empty");
 
@@ -55,6 +61,7 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
     anthropicApiKey,
     googleApiKey,
     voice: get("VOICE") || "af_heart",
+    theme,
     storage,
     uploadToken: get("UPLOAD_TOKEN"),
     label: get("LABEL") || "diffcast",

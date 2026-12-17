@@ -7,6 +7,15 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   issue_comment:
     types: [created]
+  # Runs the Action with a script written elsewhere, to test it without an API key.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      script:
+        description: Scene list as JSON (from scripts/script.ts)
+        required: true
 
 # A new push cancels the video still being made for the old one. Events that won't make
 # a video (other labels, other comments, people outside the repo) get their own group, so
@@ -17,7 +26,7 @@ concurrency:
     && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     || github.event.action == 'labeled' && github.event.label.name != 'diffcast')
     && format('diffcast-skip-{0}', github.run_id)
-    || format('diffcast-{0}', github.event.pull_request.number || github.event.issue.number) }}
+    || format('diffcast-{0}', github.event.pull_request.number || github.event.issue.number || inputs.pr) }}
   cancel-in-progress: true
 
 permissions:
@@ -28,15 +37,24 @@ permissions:
 
 jobs:
   diffcast:
+    # No runner starts for PRs without the label.
     if: >-
-      github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'diffcast')
-      || github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
+      github.event_name == 'pull_request' && (github.event.action == 'labeled' && github.event.label.name == 'diffcast'
+      || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'diffcast'))
+      || github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
+      || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - name: Save the script
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: printf '%s' "$SCRIPT" > "$RUNNER_TEMP/script.json"
       - uses: ./
         with:
+          script-file: ${{ github.event_name == 'workflow_dispatch' && format('{0}/script.json', runner.temp) || '' }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           # or Gemini, which has a free tier. Google may use free-tier content to improve
           # its products, so use a paid key for private code:

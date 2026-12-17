@@ -1,15 +1,18 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import * as core from "@actions/core";
 import { Octokit } from "@octokit/rest";
 import { StatusComment } from "./action/comment.ts";
 import { resolveTrigger } from "./action/event.ts";
 import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
 import { canWrite } from "./action/permission.ts";
+import { run } from "./action/run.ts";
+import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Link to this workflow run, for error messages. */
+/** Link to this workflow run, for error messages and the artifact. */
 function runUrl(): string | undefined {
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
   if (!GITHUB_SERVER_URL || !GITHUB_REPOSITORY || !GITHUB_RUN_ID) return undefined;
@@ -41,6 +44,8 @@ async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promi
 
 async function main(): Promise<void> {
   const inputs = readInputs();
+  for (const s of [inputs.anthropicApiKey, inputs.googleApiKey, inputs.uploadToken])
+    if (s) core.setSecret(s);
   const eventName = process.env.GITHUB_EVENT_NAME ?? "";
   const eventPath = process.env.GITHUB_EVENT_PATH;
   const payload: unknown = eventPath ? JSON.parse(await readFile(eventPath, "utf8")) : {};
@@ -59,11 +64,30 @@ async function main(): Promise<void> {
     await comment.load();
     const keyProblem = missingKey(inputs);
     if (keyProblem) throw new Error(keyProblem);
-    await comment.status(
-      `Making a 60-second walkthrough (${trigger.reason}). This comment updates when it is ready.`,
-    );
+    const outcome = await run({
+      octokit,
+      owner,
+      repo,
+      pr: trigger.pr,
+      inputs,
+      comment,
+      model: inputs.scriptFile ? undefined : createModel(inputs),
+      outDir: join(process.env.RUNNER_TEMP ?? "out", "diffcast"),
+      runUrl: runUrl(),
+      runId: process.env.GITHUB_RUN_ID,
+      log: core.info,
+      warn: core.warning,
+    });
+    core.setOutput("status", outcome.status);
     core.setOutput("comment-url", comment.url ?? "");
-    core.setOutput("status", "running");
+    if (outcome.video) {
+      core.setOutput("video-path", outcome.video.videoPath);
+      core.setOutput("gif-path", outcome.video.gifPath);
+    }
+    if (outcome.error) {
+      if (inputs.failOnError) core.setFailed(outcome.error);
+      else core.error(`Diffcast could not make a video: ${outcome.error}`);
+    }
   } catch (err) {
     await fail(inputs, comment, err);
   }
