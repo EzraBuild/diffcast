@@ -100,6 +100,17 @@ describe("timeline", () => {
   });
 });
 
+describe("reading time", () => {
+  it("keeps lists on screen long enough to read, even when little is said", () => {
+    const script = sampleScript();
+    const spoken = script.scenes.map((s) => s.narration.map(() => 1));
+    const test = buildTimeline(script, spoken).scenes.at(-1);
+    const words = test?.scene.items.flatMap((i) => i.text.split(" ")).length ?? 0;
+    expect(words).toBeGreaterThan(15);
+    expect(test?.duration).toBeCloseTo(1 + words / 5);
+  });
+});
+
 const row = (text: string, i: number): HunkLine => ({ kind: "add", text, newNo: i + 1 });
 
 describe("code panel", () => {

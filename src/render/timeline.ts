@@ -27,6 +27,13 @@ export const LEAD = 0.45;
 export const TAIL = 0.55;
 export const PAUSE = 0.28;
 
+/** Reading is faster than listening: items on screen need about this many words a second. */
+const READ_WORDS_PER_SECOND = 5;
+
+/** Seconds needed to read a list scene's items, which are shown but not spoken. */
+const readingTime = (items: Array<{ text: string }>) =>
+  items.length ? 1 + items.reduce((n, i) => n + countWords(i.text), 0) / READ_WORDS_PER_SECOND : 0;
+
 /** Lays scenes end to end from the spoken length of every sentence, in seconds. */
 export function buildTimeline(script: Script, spoken: number[][]): Timeline {
   let start = 0;
@@ -39,7 +46,8 @@ export function buildTimeline(script: Script, spoken: number[][]): Timeline {
       return { text: s.text, start: from, end };
     });
     const last = captions.at(-1)?.end ?? LEAD;
-    const timed = { scene, start, duration: last + TAIL, captions };
+    const duration = Math.max(last + TAIL, readingTime(scene.items));
+    const timed = { scene, start, duration, captions };
     start += timed.duration;
     return timed;
   });
