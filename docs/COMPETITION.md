@@ -60,3 +60,14 @@ The closest thing, `ambient-code/pull-reviews`, has the same shape (Action, Remo
 - directionallyai/pr-video: https://github.com/directionallyai/pr-video
 - repo-video: https://github.com/Zubair-Elliot-17/repo-video
 - gh `--attach`: https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli, https://github.blog/changelog/2026-09-01-github-cli-media-in-issues-pull-requests-and-comments
+
+## Added 2026-12-17: the name
+
+A name check found tools the first review missed. None changes the verdict, but the name is not free:
+
+- **[szabadkai/diffcast](https://github.com/szabadkai/diffcast)**: "CLI that produces narrated demo videos from pull requests". Same name and the same niche. It starts your web app, records it in a browser and narrates with macOS `say` or Piper, so it shows the UI, not the diff, and runs on your machine, not in CI. 0 stars, no commits since April 2026, no license. It owns **`diffcast` on npm**.
+- **[briancmoore/DiffCast](https://github.com/briancmoore/DiffCast)**: a VS Code extension that narrates AI code changes. 0 stars, July 2026.
+- **[whynotartmoney/diffcast-co](https://github.com/whynotartmoney/diffcast-co)**: turns a GitHub compare link into an animated GIF. 1 star, October 2026.
+- Older and unrelated: `mfitzp/diffcast` (screencasts from diffs, 56 stars) and `DeminYu98/DiffCast` (weather research, 148 stars).
+
+"Diffcast" was not listed on the GitHub Marketplace on 2026-12-17.
