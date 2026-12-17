@@ -24,6 +24,9 @@ inputs:
   voice:
     description: Kokoro voice id.
     default: af_heart
+  theme:
+    description: dark or light.
+    default: dark
   storage:
     description: Where the GIF and MP4 go. "ref" (hidden git ref, needs contents write) or "artifact" (workflow artifact only, no GIF in the comment).
     default: ref
@@ -102,6 +105,7 @@ runs:
         DIFFCAST_PROVIDER: ${{ inputs.provider }}
         DIFFCAST_MODEL: ${{ inputs.model }}
         DIFFCAST_VOICE: ${{ inputs.voice }}
+        DIFFCAST_THEME: ${{ inputs.theme }}
         DIFFCAST_STORAGE: ${{ inputs.storage }}
         DIFFCAST_UPLOAD_TOKEN: ${{ inputs.upload-token }}
         DIFFCAST_LABEL: ${{ inputs.label }}
@@ -110,3 +114,12 @@ runs:
         DIFFCAST_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         DIFFCAST_SCRIPT_FILE: ${{ inputs.script-file }}
       run: node "$GITHUB_ACTION_PATH/src/main.ts"
+
+    # Runs after the script because artifact credentials are not available to it.
+    - name: Keep the video with the workflow run
+      if: steps.run.outputs.video-path != ''
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.run.outputs.video-path }}
+        archive: false
+        overwrite: true

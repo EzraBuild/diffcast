@@ -1,0 +1,160 @@
+import { readFile } from "node:fs/promises";
+import type { Octokit } from "@octokit/rest";
+import { formatContext, type PromptContext } from "../context/format.ts";
+import { gatherContext } from "../context/github.ts";
+import type { PullRequestContext } from "../context/types.ts";
+import { makeVideo, type VideoInput, type VideoResult } from "../pipeline.ts";
+import { attach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
+import { failedVideoBody, type Media, textOnlyBody, videoBody } from "../publish/body.ts";
+import { publishToRef } from "../publish/ref.ts";
+import { generateScript } from "../script/generate.ts";
+import type { ScriptModel } from "../script/models/types.ts";
+import { Script } from "../script/schema.ts";
+import { validateScript } from "../script/validate.ts";
+import { VERSION } from "../version.ts";
+import type { StatusComment } from "./comment.ts";
+import type { Inputs } from "./inputs.ts";
+
+export interface RunInput {
+  octokit: Octokit;
+  owner: string;
+  repo: string;
+  pr: number;
+  inputs: Inputs;
+  comment: StatusComment;
+  /** Not needed when inputs.scriptFile is set. */
+  model: ScriptModel | undefined;
+  outDir: string;
+  runUrl?: string | undefined;
+  runId?: string | undefined;
+  log: (line: string) => void;
+  warn: (line: string) => void;
+  /** For tests. */
+  render?: (input: VideoInput) => Promise<VideoResult>;
+}
+
+export interface Outcome {
+  status: "done" | "text-only" | "failed";
+  video?: VideoResult;
+  error?: string;
+}
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+async function writeScript(
+  r: RunInput,
+  ctx: PullRequestContext,
+): Promise<{ script: Script; shown: PromptContext; by: string }> {
+  if (r.inputs.scriptFile) {
+    const script = Script.parse(JSON.parse(await readFile(r.inputs.scriptFile, "utf8")));
+    const shown = formatContext(ctx);
+    for (const p of validateScript(script, ctx, shown))
+      r.warn(`The prepared script does not match this PR: ${p.message}`);
+    return { script, shown, by: "a prepared script" };
+  }
+  if (!r.model) throw new Error("No model to write the script with");
+  const res = await generateScript(r.model, ctx);
+  const u = res.usage;
+  r.log(
+    `script: ${res.turns} turn(s), ${u.inputTokens} tokens in (${u.cachedTokens} cached), ${u.outputTokens} out`,
+  );
+  for (const [i, problems] of res.history.entries())
+    for (const p of problems) r.log(`  draft ${i + 1} fixed: ${p}`);
+  for (const c of res.cut) r.warn(`Cut from the video because the PR does not support it: ${c}`);
+  return { script: res.script, shown: res.prompt, by: r.model.name };
+}
+
+/** Puts the video where the inputs say. A storage problem costs the preview, not the run. */
+async function store(r: RunInput, ctx: PullRequestContext, video: VideoResult) {
+  const media: Media = {};
+  const notes: string[] = [];
+  if (r.runUrl) media.run = r.runUrl;
+  if (r.inputs.uploadToken) {
+    try {
+      if (video.videoBytes > FREE_VIDEO_LIMIT)
+        r.warn("The video is over 10 MB, which GitHub refuses on free plans.");
+      const { data } = await r.octokit.repos.get({ owner: r.owner, repo: r.repo });
+      media.player = await attach(video.videoPath, r.inputs.uploadToken, data.id);
+      return { media, notes };
+    } catch (err) {
+      r.warn(`No inline player: ${message(err)}`);
+      notes.push("the inline player needs a working `upload-token`");
+    }
+  }
+  if (r.inputs.storage === "ref") {
+    try {
+      const where = { owner: r.owner, repo: r.repo };
+      const files = [video.gifPath, video.videoPath];
+      const [gif, mp4] = await publishToRef(r.octokit, where, ctx.number, files);
+      if (gif) media.gif = gif;
+      if (mp4) media.video = mp4;
+    } catch (err) {
+      r.warn(`No preview in the comment: ${message(err)}`);
+      notes.push("no preview: the job needs `contents: write`");
+    }
+  }
+  return { media, notes };
+}
+
+/** One full run for a PR: read it, write the script, make the video, post it. */
+export async function run(r: RunInput): Promise<Outcome> {
+  const { comment, inputs } = r;
+  await comment.status("Reading the pull request. This comment updates when the video is ready.");
+  const opts = r.runId ? { ownRunId: r.runId } : {};
+  const ctx = await gatherContext(r.octokit, r.owner, r.repo, r.pr, opts);
+  r.log(
+    `PR #${ctx.number}: ${ctx.shape}, ${ctx.files.length} files, +${ctx.additions} -${ctx.deletions}`,
+  );
+  for (const n of ctx.notes) r.warn(n);
+
+  const text = textOnlyBody(ctx);
+  if (text) {
+    await comment.publish(text);
+    return { status: "text-only" };
+  }
+
+  const sha = `\`${ctx.headSha.slice(0, 7)}\``;
+  await comment.status(`Writing the script for ${sha}.`);
+  const { script, shown, by } = await writeScript(r, ctx);
+
+  await comment.status(`Recording and drawing the video for ${sha}. This takes a minute or two.`);
+  let video: VideoResult;
+  try {
+    const { voice, theme } = inputs;
+    const make = r.render ?? makeVideo;
+    video = await make({
+      ctx,
+      shown,
+      script,
+      outDir: r.outDir,
+      voice,
+      theme,
+      log: r.log,
+    });
+  } catch (err) {
+    // The script already passed its checks, so the reader still gets the walkthrough.
+    await comment.publish(failedVideoBody(script, message(err), r.runUrl));
+    return { status: "failed", error: message(err) };
+  }
+
+  const { media, notes } = await store(r, ctx, video);
+  if (video.silent) {
+    r.warn(`The video has captions but no voice: ${video.silent}`);
+    notes.push("no voice this time, captions only");
+  }
+  await comment.publish(
+    videoBody({
+      ctx,
+      script,
+      chapters: video.chapters,
+      duration: video.duration,
+      videoBytes: video.videoBytes,
+      media,
+      model: by,
+      version: VERSION,
+      command: inputs.command,
+      notes,
+    }),
+  );
+  return { status: "done", video };
+}

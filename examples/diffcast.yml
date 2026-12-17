@@ -28,9 +28,11 @@ permissions:
 
 jobs:
   diffcast:
+    # No runner starts for PRs without the label.
     if: >-
-      github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'diffcast')
-      || github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
+      github.event_name == 'pull_request' && (github.event.action == 'labeled' && github.event.label.name == 'diffcast'
+      || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'diffcast'))
+      || github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

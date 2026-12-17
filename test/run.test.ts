@@ -1,0 +1,208 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Octokit } from "@octokit/rest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { StatusComment } from "../src/action/comment.ts";
+import { readInputs } from "../src/action/inputs.ts";
+import { type RunInput, run } from "../src/action/run.ts";
+import type { VideoResult } from "../src/pipeline.ts";
+import type { ScriptModel } from "../src/script/models/types.ts";
+import { sampleScript } from "./fixtures/sample.ts";
+
+let dir = "";
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), "diffcast-"));
+  await writeFile(join(dir, "v.mp4"), "mp4");
+  await writeFile(join(dir, "v.gif"), "gif");
+  await writeFile(join(dir, "script.json"), JSON.stringify(sampleScript()));
+});
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+const video = (over: Partial<VideoResult> = {}): VideoResult => ({
+  videoPath: join(dir, "v.mp4"),
+  gifPath: join(dir, "v.gif"),
+  videoBytes: 2_500_000,
+  gifBytes: 600_000,
+  duration: 58,
+  chapters: [{ title: "Rate limiting on login", subtitle: "", start: 0 }],
+  timings: {},
+  ...over,
+});
+
+const CODE = [
+  {
+    filename: "src/login.ts",
+    status: "modified",
+    additions: 2,
+    deletions: 1,
+    patch: "@@ -1,2 +1,3 @@\n a\n-old\n+checkLogin(ip);\n+return deny(429);",
+  },
+];
+const DOCS = [
+  {
+    filename: "README.md",
+    status: "modified",
+    additions: 1,
+    deletions: 0,
+    patch: "@@ -1 +1 @@\n+hi",
+  },
+];
+
+function setup(
+  over: { files?: unknown[]; writeDenied?: boolean; env?: Record<string, string> } = {},
+) {
+  const comments: Array<{ id: number; body: string; html_url: string }> = [];
+  const bodies: string[] = [];
+  const save = (body: string) => {
+    bodies.push(body);
+    const c = comments[0] ?? { id: 1, body, html_url: "https://x/c/1" };
+    c.body = body;
+    comments[0] = c;
+    return { data: c };
+  };
+  const sha = async () => {
+    if (over.writeDenied) throw Object.assign(new Error("no"), { status: 403 });
+    return { data: { sha: "c0ffee" } };
+  };
+  const paginate = Object.assign(
+    async (name: string) =>
+      name === "files"
+        ? (over.files ?? CODE)
+        : name === "commits"
+          ? [{ commit: { message: "x" } }]
+          : [],
+    {
+      async *iterator() {
+        yield { data: comments };
+      },
+    },
+  );
+  const octokit = {
+    paginate,
+    pulls: {
+      listFiles: "files",
+      listCommits: "commits",
+      get: async () => ({
+        data: {
+          title: "Limit logins",
+          body: "",
+          user: { login: "sam" },
+          base: { ref: "main", repo: { full_name: "acme/api", private: true } },
+          head: { ref: "limit", sha: "0123456789", repo: { full_name: "acme/api" } },
+          additions: 2,
+          deletions: 1,
+        },
+      }),
+    },
+    checks: { listForRef: "checks" },
+    repos: {
+      get: async () => ({ data: { id: 7 } }),
+      getContent: async () => ({ data: { type: "file", content: "" } }),
+    },
+    issues: {
+      listComments: "comments",
+      createComment: async ({ body }: { body: string }) => save(body),
+      updateComment: async ({ body }: { body: string }) => save(body),
+    },
+    git: { createBlob: sha, createTree: sha, createCommit: sha, createRef: sha, updateRef: sha },
+  } as unknown as Octokit;
+  const warnings: string[] = [];
+  const base: RunInput = {
+    octokit,
+    owner: "acme",
+    repo: "api",
+    pr: 42,
+    inputs: readInputs({
+      DIFFCAST_GITHUB_TOKEN: "t",
+      DIFFCAST_SCRIPT_FILE: join(dir, "script.json"),
+      ...over.env,
+    }),
+    comment: new StatusComment(octokit, "acme", "api", 42),
+    model: undefined,
+    outDir: dir,
+    runUrl: "https://x/runs/1",
+    log: () => {},
+    warn: (w) => warnings.push(w),
+    render: async () => video(),
+  };
+  return { base, bodies, warnings, last: () => bodies.at(-1) ?? "" };
+}
+
+describe("run", () => {
+  it("posts progress, then the video, in one comment", async () => {
+    const t = setup();
+    expect(await run(t.base)).toMatchObject({ status: "done" });
+    expect(t.bodies.length).toBeGreaterThan(2);
+    expect(t.bodies[0]).toContain("Reading the pull request");
+    expect(t.last()).toContain("/raw/c0ffee/v.gif");
+    expect(t.last()).toContain("/raw/c0ffee/v.mp4");
+    expect(t.last()).not.toContain("takes a minute");
+  });
+
+  it("warns when a prepared script makes claims this PR does not support", async () => {
+    const t = setup();
+    await run(t.base);
+    expect(t.warnings.join()).toContain("does not match this PR");
+  });
+
+  it("answers docs-only PRs in text without calling a model or rendering", async () => {
+    const t = setup({ files: DOCS });
+    const render = vi.fn();
+    expect(await run({ ...t.base, render })).toEqual({ status: "text-only" });
+    expect(render).not.toHaveBeenCalled();
+    expect(t.last()).toContain("only changes documentation");
+  });
+
+  it("links the workflow run when storage is artifact", async () => {
+    const t = setup({ env: { DIFFCAST_STORAGE: "artifact" } });
+    await run(t.base);
+    expect(t.last()).toContain("https://x/runs/1#artifacts");
+    expect(t.last()).not.toContain("c0ffee");
+  });
+
+  it("still delivers the video when it may not write the preview", async () => {
+    const t = setup({ writeDenied: true });
+    expect((await run(t.base)).status).toBe("done");
+    expect(t.last()).toContain("https://x/runs/1#artifacts");
+    expect(t.last()).toContain("the job needs `contents: write`");
+    expect(t.warnings.join()).toContain("contents: write");
+  });
+
+  it("falls back to the hidden ref when the upload token is refused", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
+    const t = setup({ env: { DIFFCAST_UPLOAD_TOKEN: "bad" } });
+    await run(t.base);
+    vi.unstubAllGlobals();
+    expect(t.last()).toContain("/raw/c0ffee/v.gif");
+    expect(t.warnings.join()).toContain("No inline player");
+  });
+
+  it("posts the walkthrough as text when rendering fails", async () => {
+    const t = setup();
+    const render = async () => {
+      throw new Error("FFmpeg stopped (exit 1)");
+    };
+    const out = await run({ ...t.base, render });
+    expect(out).toEqual({ status: "failed", error: "FFmpeg stopped (exit 1)" });
+    expect(t.last()).toContain("as text instead");
+    expect(t.last()).toContain("The login route asks the limiter");
+  });
+
+  it("says so when the video has no voice", async () => {
+    const t = setup();
+    await run({ ...t.base, render: async () => video({ silent: "download failed" }) });
+    expect(t.last()).toContain("captions only");
+  });
+
+  it("passes on a model failure, so the caller can explain it", async () => {
+    const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+    const model: ScriptModel = {
+      name: "m",
+      generate: async () => {
+        throw new Error("Anthropic rejected the API key (HTTP 401). Check the secret.");
+      },
+    };
+    await expect(run({ ...t.base, model })).rejects.toThrow(/rejected the API key/);
+  });
+});
