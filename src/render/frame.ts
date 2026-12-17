@@ -1,5 +1,5 @@
 import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
-import type { Scene } from "../script/schema.ts";
+import type { StoryScene } from "./story.ts";
 import { clampLines, drawMono, drawRich, layoutRich, phrase, type TextStyle } from "./text.ts";
 import { LAYOUT as L, type Palette, VIDEO } from "./theme.ts";
 import type { TimedScene, Timeline } from "./timeline.ts";
@@ -7,11 +7,12 @@ import type { TimedScene, Timeline } from "./timeline.ts";
 const W = VIDEO.width;
 const H = VIDEO.height;
 
-const TAB_LABELS: Record<Scene["type"], string> = {
+const TAB_LABELS: Record<StoryScene["type"], string> = {
   intro: "WHAT",
   overview: "FILES",
   code: "CODE",
   diagram: "FLOW",
+  ui: "PAGE",
   risks: "RISKS",
   test: "TEST",
 };
@@ -131,7 +132,7 @@ export class Frame {
 export function drawHeadline(
   ctx: SKRSContext2D,
   p: Palette,
-  scene: Scene,
+  scene: StoryScene,
   opts: { y: number; size: number; minSize: number },
 ): void {
   const title = phrase(scene.title);

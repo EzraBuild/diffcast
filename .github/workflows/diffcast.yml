@@ -34,6 +34,8 @@ permissions:
   pull-requests: write # to post and update the comment
   issues: read # to read the linked issue
   checks: read # to read CI status
+  deployments: read # to find the preview deployment (Vercel and others)
+  statuses: read # to find the preview deployment (Netlify)
 
 jobs:
   diffcast:

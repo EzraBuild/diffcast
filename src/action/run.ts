@@ -4,6 +4,7 @@ import { formatContext, type PromptContext } from "../context/format.ts";
 import { gatherContext } from "../context/github.ts";
 import type { PullRequestContext } from "../context/types.ts";
 import { makeVideo, type VideoInput, type VideoResult } from "../pipeline.ts";
+import { capturePreview } from "../preview/capture.ts";
 import { attach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
 import { failedVideoBody, type Media, textOnlyBody, videoBody } from "../publish/body.ts";
 import { publishToRef } from "../publish/ref.ts";
@@ -31,6 +32,7 @@ export interface RunInput {
   warn: (line: string) => void;
   /** For tests. */
   render?: (input: VideoInput) => Promise<VideoResult>;
+  capture?: typeof capturePreview;
 }
 
 export interface Outcome {
@@ -118,6 +120,8 @@ export async function run(r: RunInput): Promise<Outcome> {
   const { script, shown, by } = await writeScript(r, ctx);
 
   await comment.status(`Recording and drawing the video for ${sha}. This takes a minute or two.`);
+  const capture = r.capture ?? capturePreview;
+  const preview = inputs.preview ? await capture(r.octokit, ctx, r.log) : undefined;
   let video: VideoResult;
   try {
     const { voice, theme } = inputs;
@@ -129,6 +133,7 @@ export async function run(r: RunInput): Promise<Outcome> {
       outDir: r.outDir,
       voice,
       theme,
+      preview,
       log: r.log,
     });
   } catch (err) {

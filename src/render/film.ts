@@ -1,7 +1,7 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
 import type { PromptContext } from "../context/format.ts";
 import type { PullRequestContext } from "../context/types.ts";
-import type { Scene } from "../script/schema.ts";
+import type { PreviewShots } from "../preview/capture.ts";
 import { registerFonts } from "./fonts.ts";
 import { easeOut, Frame } from "./frame.ts";
 import { prepareCode } from "./scenes/code.ts";
@@ -10,14 +10,17 @@ import { prepareIntro } from "./scenes/intro.ts";
 import { prepareList } from "./scenes/list.ts";
 import { prepareOverview } from "./scenes/overview.ts";
 import type { DrawScene, PrepareScene } from "./scenes/types.ts";
+import { prepareUi } from "./scenes/ui.ts";
+import type { StoryScene } from "./story.ts";
 import { PALETTES, type ThemeName } from "./theme.ts";
 import type { Timeline } from "./timeline.ts";
 
-const SCENES: Record<Scene["type"], PrepareScene> = {
+const SCENES: Record<StoryScene["type"], PrepareScene> = {
   intro: prepareIntro,
   overview: prepareOverview,
   code: prepareCode,
   diagram: prepareDiagram,
+  ui: prepareUi,
   risks: prepareList,
   test: prepareList,
 };
@@ -35,16 +38,24 @@ export interface FilmInput {
   timeline: Timeline;
   ctx: PullRequestContext;
   shown: PromptContext;
-  theme?: ThemeName;
+  theme?: ThemeName | undefined;
+  /** Needed when the story has a ui scene. */
+  preview?: PreviewShots | undefined;
 }
 
-export async function createFilm({ timeline, ctx: pr, shown, theme }: FilmInput): Promise<Film> {
+export async function createFilm({
+  timeline,
+  ctx: pr,
+  shown,
+  theme,
+  preview,
+}: FilmInput): Promise<Film> {
   registerFonts();
   const palette = PALETTES[theme ?? "dark"];
   const frame = new Frame(palette, timeline, pr);
   const draws: DrawScene[] = [];
   for (const timed of timeline.scenes)
-    draws.push(await SCENES[timed.scene.type]({ timed, ctx: pr, shown, palette }));
+    draws.push(await SCENES[timed.scene.type]({ timed, ctx: pr, shown, palette, preview }));
 
   return {
     duration: timeline.duration,

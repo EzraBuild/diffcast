@@ -189,6 +189,20 @@ describe("run", () => {
     expect(t.last()).toContain("The login route asks the limiter");
   });
 
+  it("passes preview screenshots to the video, and can be turned off", async () => {
+    const shots = { route: "/", after: Buffer.from("png") };
+    const seen: unknown[] = [];
+    const render: RunInput["render"] = async (i) => {
+      seen.push(i.preview);
+      return video();
+    };
+    const capture = vi.fn(async () => shots);
+    await run({ ...setup().base, render, capture });
+    await run({ ...setup({ env: { DIFFCAST_PREVIEW: "false" } }).base, render, capture });
+    expect(seen).toEqual([shots, undefined]);
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
   it("says so when the video has no voice", async () => {
     const t = setup();
     await run({ ...t.base, render: async () => video({ silent: "download failed" }) });
