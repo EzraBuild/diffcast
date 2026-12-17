@@ -1,0 +1,379 @@
+{
+  "pr": "django/django#22177",
+  "title": "Fixed #37436 -- Avoided overwriting when FETCH_PEERS fetches deferred fields.",
+  "lines": 89,
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 43,
+  "words": 127,
+  "script": {
+    "summary": "Accessing a deferred field with `FETCH_PEERS` no longer overwrites values that peers have already modified or loaded, and it tolerates peers whose rows were deleted. If the accessed instance's own row is gone, `DoesNotExist` is raised.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "FETCH_PEERS stops overwriting peers",
+        "subtitle": "Deleted rows are tolerated too",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Fetching a deferred field through `FETCH_PEERS` no longer overwrites values that peers already hold.",
+            "refs": [
+              "h2",
+              "h3",
+              "commits"
+            ]
+          },
+          {
+            "text": "It also tolerates peers whose database rows were deleted.",
+            "refs": [
+              "h2",
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One fix, tests, release note",
+        "subtitle": "The logic sits in query_utils.py",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The fix is in `query_utils.py`, with tests and a release note alongside.",
+            "refs": [
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "fetch_many filters peers first",
+        "subtitle": "Only missing values are fetched",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 11,
+            "to": 13
+          },
+          {
+            "from": 19,
+            "to": 21
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`fetch_many` now builds a `to_fetch` list first.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "It keeps only instances that lack the field and have a primary key set.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "After the query, instances missing from `value_by_pk` are skipped, where the old lookup raised `KeyError`.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Missing row raises DoesNotExist",
+        "subtitle": "Checked right after the fetch",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 3,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Back in `__get__`, the field may still be missing after the fetch.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "In that case, it now raises `DoesNotExist`.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Local changes survive",
+        "subtitle": "The other peer gets its database value",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 14
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "One test changes `value` on `p1`, reads it from `p2`, and checks the local change survives.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "One described case lacks a test",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "No added test loads a peer with `refresh_from_db(fields=...)` before the peer fetch.",
+            "refs": [
+              "h3",
+              "h4",
+              "h5",
+              "commits"
+            ]
+          },
+          {
+            "text": "The `DoesNotExist` check runs after any fetch mode; its comment mentions only `FETCH_PEERS`.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "CI shows a failure: Run Quality Checks on a PR.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The added tests cover local edits, but none covers a peer loaded through `refresh_from_db`.",
+            "refs": [
+              "h3",
+              "h4",
+              "h5",
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Run the suite, then try refresh",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run the tests in `tests/defer/tests.py`.",
+            "refs": [
+              "h4",
+              "h5"
+            ]
+          },
+          {
+            "text": "Refresh `value` on one peer, change its row, then read `value` on another peer.",
+            "refs": [
+              "h2",
+              "h3",
+              "h4",
+              "commits"
+            ]
+          },
+          {
+            "text": "Delete a peer's row, then read its deferred field and expect `DoesNotExist`.",
+            "refs": [
+              "h1",
+              "h4"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run `tests/defer/tests.py`, then try `refresh_from_db` by hand.",
+            "refs": [
+              "h3",
+              "h4",
+              "h5",
+              "commits"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h2 skips peers that already have the attribute and tolerates missing rows. h1 raises DoesNotExist for the accessed instance."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches h1 and h2."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "h2 filters on `attname not in i.__dict__`."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "h2 only calls setattr if `instance.pk in value_by_pk`."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "Files changed are query_utils.py, a release note and tests."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "The fix is in query_utils.py, with tests and docs/releases/6.1.3.txt."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "Matches h2."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h2 builds `to_fetch` with a walrus expression."
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": "The condition is `attname not in i.__dict__ and i._is_pk_set()`."
+      },
+      {
+        "id": "3.said3",
+        "verdict": "supported",
+        "why": "The old `value_by_pk[instance.pk]` would raise KeyError, and the new code guards it with an `in` check."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "The check sits right after `fetch_mode.fetch` in h1."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h1 checks `field_name not in data` after the fetch."
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": "h1 raises `instance._meta.model.DoesNotExist`."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Matches test_fetch_peers_preserves_local_modification."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "The test sets p1.value, reads p2.value, then asserts p1 keeps its local value."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "No test uses refresh_from_db, though the release note and commit message describe that case."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The added tests cover local modification, deleted peers, an accessed deleted instance, batching and no-pk peers. None calls refresh_from_db."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "No hunk uses refresh_from_db."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "The check follows `fetch_mode.fetch` regardless of mode, and the comment only mentions FETCH_PEERS."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "CI status lists 'Run Quality Checks on a PR' as failed."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": "Reasonable manual test plan."
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": "Running the defer tests plus a manual refresh_from_db check would exercise the change."
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": "The tests are in tests/defer/tests.py."
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": "This would exercise the untested refresh_from_db case, since the refreshed peer should not be overwritten."
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": "This matches test_fetch_peers_accessed_instance_deleted."
+      }
+    ],
+    "missed": "The no-pk peer skip: fetch_many now ignores peers without a primary key, and the PR adds test_fetch_peers_skips_peer_without_pk. The script never mentions it.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement checks out against the hunks: the to_fetch filter, the `in value_by_pk` guard, the post-fetch DoesNotExist check, the tests, the CI failure and the missing refresh_from_db test.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, how fetch_many and __get__ now work, and where to look first. The gap is that the script never says the no-pk filter is part of the change, nor why the change was needed (an already-loaded peer value was overwritten, and deleted rows raised KeyError)."
+  }
+}

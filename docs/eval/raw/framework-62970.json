@@ -1,0 +1,355 @@
+{
+  "pr": "laravel/framework#62970",
+  "title": "[13.x] Restore automatic eager loading for unserialized collections",
+  "lines": 78,
+  "files": 2,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 19,
+  "words": 129,
+  "script": {
+    "summary": "Adds a `__wakeup` method to the Eloquent `Collection` that re-attaches the relation autoload callback to its models after unserialization. With automatic eager loading enabled, a collection read back from a serializing cache store now loads relations in a single batched query instead of N+1.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Eager loading survives the cache",
+        "subtitle": "Automatic eager loading for unserialized collections",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Eloquent collections now restore automatic eager loading after they are unserialized.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          },
+          {
+            "text": "Before, reading a cached collection back from a serializing store caused N+1 queries instead of 1 batched query.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A new `__wakeup` on `Collection`",
+        "subtitle": "Re-attaches the autoload callback",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 10,
+            "to": 10
+          },
+          {
+            "from": 12,
+            "to": 14
+          },
+          {
+            "from": 16,
+            "to": 22
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The change adds a `__wakeup` method to the Eloquent `Collection`.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "If automatic eager loading is off, it returns early.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Otherwise, each item that is a `Model` gets the autoload callback, tied to this collection.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Test: cached posts",
+        "subtitle": "Comments load in 1 query",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 12,
+            "to": 16
+          },
+          {
+            "from": 18,
+            "to": 24
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The first test reads posts back from a serializing `ArrayStore`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Looping over their comments must log exactly 1 query.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Test: nested relations",
+        "subtitle": "Likes through already loaded comments",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 39,
+            "to": 43
+          },
+          {
+            "from": 45,
+            "to": 53
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The nested test caches posts with `comments` already loaded.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Reading `likes` on each comment must also take 1 query.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Setting is read at unserialize time",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`__wakeup` uses the global setting at unserialize time, not at cache time.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "The added tests do not cover unserializing with automatic eager loading off.",
+            "refs": [
+              "h1",
+              "h3"
+            ]
+          },
+          {
+            "text": "Items that are not a `Model` are skipped; the added tests do not cover this.",
+            "refs": [
+              "h1",
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the timing: `__wakeup` reads the global setting when the collection is unserialized, not when it was cached.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Count the queries after a cache read",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `EloquentModelRelationAutoloadTest`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Enable `automaticallyEagerLoadRelationships`, then cache `Post::get()` in a serializing store.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Read it back, loop over `comments`, and confirm the log shows 1 query.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To try it, run `EloquentModelRelationAutoloadTest` and watch the query counts.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "Nothing major. It could mention that the callback delegates to loadMissingRelationshipChain, and that the cause is that serialization drops the autoload callback.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the diff. The __wakeup early return, the Model instanceof check, autoloadRelationsUsing($callback, $this), the serializing ArrayStore tests, the 1-query assertions and the untested cases are all accurate.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, why, and where to look. The script never explains why the callback is lost, which is that serialization drops it. It also skips what the callback does, which is calling loadMissingRelationshipChain."
+  }
+}

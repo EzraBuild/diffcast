@@ -1,0 +1,403 @@
+{
+  "pr": "home-assistant/core#198413",
+  "title": "Accept the gateways of other brands in Intesis Modbus",
+  "lines": 91,
+  "files": 4,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 45,
+  "words": 126,
+  "script": {
+    "summary": "The Intesis Modbus config flow now accepts the gateways of eight more air conditioner brands, because the model allow-list is removed. Since an entry can now be one of several models, the reconfigure flow refuses a gateway of a different model with a `wrong_model` form error.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Intesis Modbus accepts more brands",
+        "subtitle": "Daikin, LG, Samsung, Toshiba and others",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The Intesis Modbus config flow now accepts gateways from more air conditioner brands.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Until now, only the Mitsubishi Heavy Industries gateway was accepted.",
+            "refs": [
+              "pr",
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One check out, one in",
+        "subtitle": "Config flow, constants, strings and tests",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The config flow drops one check and gains another.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          },
+          {
+            "text": "The constants, strings and tests change to match.",
+            "refs": [
+              "h4",
+              "h5",
+              "h7",
+              "h9"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The model allow-list is gone",
+        "subtitle": "Validation no longer filters by model name",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          },
+          {
+            "from": 2,
+            "to": 3
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`_async_validate` no longer checks the model against `SUPPORTED_MODELS`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "A missing model still returns `unsupported_device`.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Reconfigure must keep the model",
+        "subtitle": "A different gateway model is refused",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          },
+          {
+            "from": 9,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Reconfiguring now compares the probed model with the one stored in the entry.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "If they differ, the form shows a `wrong_model` error.",
+            "refs": [
+              "h2",
+              "pr"
+            ]
+          },
+          {
+            "text": "The reason: an entry's devices and entities belong to its model.",
+            "refs": [
+              "h2",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Tests cover the new brands",
+        "subtitle": "Fujitsu remains the refused case",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 16,
+            "to": 23
+          },
+          {
+            "from": 36,
+            "to": 38
+          },
+          {
+            "from": 48,
+            "to": 54
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A parametrized test sets up each new brand and checks its model name.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "Fujitsu is still refused by name.",
+            "refs": [
+              "h7",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Hardware coverage and the new refusal",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "The new brands rely on register tables taken from gateway manuals.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Reconfiguring to another recognized model now shows a form error instead of aborting with `unsupported_brand`.",
+            "refs": [
+              "h2",
+              "h3",
+              "h9"
+            ]
+          },
+          {
+            "text": "The `wrong_model` test uses one other device ID, `0x0801`, the Daikin gateway.",
+            "refs": [
+              "h9",
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Only the Mitsubishi Heavy Industries gateway has been tested on real hardware.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Set up, refuse, then reconfigure",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `tests/components/intesis_modbus/test_config_flow.py`.",
+            "refs": [
+              "h7",
+              "h9"
+            ]
+          },
+          {
+            "text": "Set up a Daikin gateway and check the entry title is `INMBSDAI001R000`.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "Reconfigure with another model, expect `wrong_model`, then retry with the right gateway.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Finally, reconfigure with another model and expect `wrong_model`.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "Previously other brands aborted with unsupported_brand. Now a different tabled model gives a form error. Fujitsu still aborts, and the script treats it as not recognized, which is acceptable."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script doesn't say that the wrong_model check runs after the probe, inside the reconfigure unload and restore path. The loaded entry is left running and its data stays unchanged. The test checks both.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks. The removed SUPPORTED_MODELS check, the new model comparison with the wrong_model error, the Fujitsu refusal and the tests all check out.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, why, and where to look. The gap is that the script never explains how the model comparison fits the reconfigure flow. It doesn't say that the probe happens first, or that the entry is restored and left untouched on a mismatch."
+  }
+}

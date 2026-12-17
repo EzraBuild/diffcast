@@ -1,0 +1,367 @@
+{
+  "pr": "vuejs/core#16719",
+  "title": "perf(vapor): tree-shake KeepAlive filter matching and optional runtime paths",
+  "lines": 1294,
+  "files": 6,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 28,
+  "words": 126,
+  "script": {
+    "summary": "Adds `VaporSimpleKeepAlive`, which the compiler emits for non-root `<KeepAlive>` without include/exclude, so pattern matching, name lookup and the filter-pruning watcher can tree-shake out. Both variants share `setupKeepAlive`, and async wrapper, slot outlet and transition-mode paths are guarded behind feature flags.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "A simpler KeepAlive for Vapor",
+        "subtitle": "Filter matching can tree-shake out",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Vapor gets `VaporSimpleKeepAlive`, a variant of `KeepAlive` that lets include and exclude matching tree-shake out.",
+            "refs": [
+              "pr",
+              "h34"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Compiler picks, runtime provides",
+        "subtitle": "Two packages change together",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The compiler picks the variant, `KeepAlive.ts` implements both, and `index.ts` exports the new one.",
+            "refs": [
+              "h2",
+              "h34",
+              "h40"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "When the simple variant applies",
+        "subtitle": "Non-root, without include or exclude",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          },
+          {
+            "from": 9,
+            "to": 23
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`isSimpleKeepAlive` returns false for a root component, so roots keep the full version.",
+            "refs": [
+              "h3",
+              "h2"
+            ]
+          },
+          {
+            "text": "It also rejects spread or dynamic props, and any `include` or `exclude` prop that isn't a handler.",
+            "refs": [
+              "h3",
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Filter logic in one object",
+        "subtitle": "Cache checks plus the pruning watcher",
+        "hunk": "h34",
+        "focus": [
+          {
+            "from": 35,
+            "to": 39
+          },
+          {
+            "from": 7,
+            "to": 33
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The filter logic now sits in `fullKeepAliveFilter`.",
+            "refs": [
+              "h34"
+            ]
+          },
+          {
+            "text": "It holds the two cache checks and the watcher that prunes on prop changes.",
+            "refs": [
+              "h34"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Shared setup, optional watcher",
+        "subtitle": "Lifecycle hooks register directly",
+        "hunk": "h29",
+        "focus": [
+          {
+            "from": 1,
+            "to": 13
+          },
+          {
+            "from": 31,
+            "to": 54
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Shared setup starts that watcher only when `keepAliveFilter` is set and `withFilter` is true.",
+            "refs": [
+              "h29"
+            ]
+          },
+          {
+            "text": "The mounted and before-unmount hooks now register directly on the instance.",
+            "refs": [
+              "h29",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Shared filter state and flag guards",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`keepAliveFilter` is module-level; `processShapeFlag` checks it without `withFilter`.",
+            "refs": [
+              "h20",
+              "h26"
+            ]
+          },
+          {
+            "text": "Resolved async lookup now requires `isAsyncComponentEnabled` or `isInteropEnabled`.",
+            "refs": [
+              "h30"
+            ]
+          },
+          {
+            "text": "A single-root `KeepAlive` must stay full, so fallthrough `include` still works.",
+            "refs": [
+              "h3",
+              "h11"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the shared `keepAliveFilter` variable: `processShapeFlag` consults it without testing `withFilter`.",
+            "refs": [
+              "h20",
+              "h26"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Compiler output, then runtime behaviour",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `transformElement.spec.ts` to check which variant the compiler emits.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Run `KeepAlive.spec.ts` for caching, `max` eviction and both variants mounted together.",
+            "refs": [
+              "h5",
+              "h7",
+              "h9"
+            ]
+          },
+          {
+            "text": "Change `include` on a single-root wrapper; confirm the cached inactive component unmounts.",
+            "refs": [
+              "h11",
+              "h12"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the `KeepAlive` specs, including the one mounting both variants.",
+            "refs": [
+              "h5",
+              "h9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script never says that the full variant's setup assigns the module-level `keepAliveFilter`. That is how the filter gets wired in, and it is why the simple variant only tree-shakes if the full one is absent from the bundle. The ~19 B size result is also left out.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks: the `isSimpleKeepAlive` logic, `fullKeepAliveFilter`, the `keepAliveFilter && withFilter` guard, the direct hook registration, the feature-flag guards, and the specs.",
+    "clarity": 4,
+    "clarityWhy": "The what, the how and where to look first all come across. One gap: it never says the full variant sets `keepAliveFilter`, which is the mechanism that makes the tree-shaking work. That also leaves the scene 6 risk point about the shared variable harder to follow."
+  }
+}

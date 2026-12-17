@@ -1,0 +1,384 @@
+{
+  "pr": "elixir-lang/elixir#16294",
+  "title": "Distinguish same-path umbrella files in mix xref graph",
+  "lines": 106,
+  "files": 3,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 29,
+  "words": 124,
+  "script": {
+    "summary": "`mix xref graph` now names umbrella files by their path relative to the current directory, in both graph output and file options. Previously, files with the same relative path in different apps were merged, which could create false cycles or hide real ones.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Same-path umbrella files stay separate",
+        "subtitle": "Clearer nodes in mix xref graph",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`mix xref graph` now tells apart umbrella files that share the same relative path.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Before, merging them could create false cycles or hide real ones.",
+            "refs": [
+              "pr",
+              "issue"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Manifests carry their app directory",
+        "subtitle": "The current project gets nil",
+        "hunk": "h6",
+        "focus": [
+          {
+            "from": 24,
+            "to": 28
+          },
+          {
+            "from": 30,
+            "to": 30
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`manifests` now pairs each sibling manifest with its app directory, relative to the current directory.",
+            "refs": [
+              "h6"
+            ]
+          },
+          {
+            "text": "The current project's own manifest gets `nil`.",
+            "refs": [
+              "h6"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Graph nodes use the new path",
+        "subtitle": "Applied while collecting module sources",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 11
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`file_references` runs each source path through `graph_source_path`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A small path helper",
+        "subtitle": "Two clauses, with or without a directory",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "That helper prepends the app directory, or leaves the path alone for `nil`.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Regression test with colliding paths",
+        "subtitle": "Run from a child and the root",
+        "hunk": "h9",
+        "focus": [
+          {
+            "from": 7,
+            "to": 13
+          },
+          {
+            "from": 33,
+            "to": 38
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In the new test, `foo` and `bar` both have a `lib/foo.ex`.",
+            "refs": [
+              "h9"
+            ]
+          },
+          {
+            "text": "From `bar`, the sibling file shows as `../foo/lib/foo.ex`.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "File options change at the root",
+        "subtitle": "Short paths no longer match there",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "At the umbrella root, `--sink lib/x.ex` raises \"Sinks could not be found\".",
+            "refs": [
+              "h9"
+            ]
+          },
+          {
+            "text": "Graph output changes even without collisions: `lib/bar.ex` becomes `apps/bar/lib/bar.ex` at the root.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "`calls` and the `file_callers` lookup ignore the new directory, so their paths stay app-relative.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "At the umbrella root, file options now need the app's path too.",
+            "refs": [
+              "pr",
+              "h9"
+            ]
+          },
+          {
+            "text": "There, `lib/x.ex` as a sink raises an error.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it in an umbrella",
+        "subtitle": "Use the example from the issue",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Create apps `a` and `b` from the issue, each with a `lib/util.ex`.",
+            "refs": [
+              "issue"
+            ]
+          },
+          {
+            "text": "At the root, run `mix xref graph --format cycles --fail-above 0` and expect no cycles.",
+            "refs": [
+              "issue",
+              "pr"
+            ]
+          },
+          {
+            "text": "Inside `apps/b`, run `mix xref graph --include-siblings` and look for `../a/lib/util.ex`.",
+            "refs": [
+              "issue",
+              "h6",
+              "h9"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the graph from the umbrella root, then inside a child with `--include-siblings`.",
+            "refs": [
+              "issue",
+              "h1"
+            ]
+          },
+          {
+            "text": "Same-path files should appear separately.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script skips the docs rewrite in h1 (the old \"without any namespacing\" text is replaced) and the CHANGELOG entry. Both are minor.",
+    "accuracy": 5,
+    "accuracyWhy": "I checked every statement against the hunks. The `manifests` tuples, `graph_source_path`, the unchanged `calls` and `file_callers`, the test paths and the sink error all match the diff.",
+    "clarity": 5,
+    "clarityWhy": "The script follows a clear order: the problem, then `manifests`, then `file_references`, then the helper, the test and the breaking change at the root. It ends with concrete steps to try. A reviewer would know what changed, why, how it works and where to look first."
+  }
+}

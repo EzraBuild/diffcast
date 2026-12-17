@@ -1,0 +1,365 @@
+{
+  "pr": "hashicorp/terraform#39578",
+  "title": "funcs: one() no longer marks the entire result as sensitive",
+  "lines": 82,
+  "files": 3,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 22,
+  "words": 129,
+  "script": {
+    "summary": "`one()` now keeps sensitive marks on the nested attribute they belong to, instead of marking the whole returned value as sensitive. It sets `AllowMarked` on its `list` parameter and re-applies only the collection's own marks to the result, consistent with `list[0]`.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "one() keeps nested marks in place",
+        "subtitle": "Only the sensitive attribute stays sensitive",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`one` no longer marks its whole result as sensitive when only a nested attribute is sensitive.",
+            "refs": [
+              "pr",
+              "issue"
+            ]
+          },
+          {
+            "text": "Before, every mark in the argument ended up on the whole result.",
+            "refs": [
+              "pr",
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The parameter now allows marks",
+        "subtitle": "The function handles them itself",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 8,
+            "to": 8
+          },
+          {
+            "from": 4,
+            "to": 7
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The `list` parameter now sets `AllowMarked`, so the function handles marks itself.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Marks on the element, or nested inside it, stay where they are.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Unmark only the collection",
+        "subtitle": "Its marks are kept for later",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`Unmark` now takes marks off the collection only, and keeps them in `marks`.",
+            "refs": [
+              "h3",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Collection marks go back on",
+        "subtitle": "Lists, sets and tuples",
+        "hunk": "h6",
+        "focus": [
+          {
+            "from": 1,
+            "to": 5
+          },
+          {
+            "from": 10,
+            "to": 16
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "For a list or set, the single element gets those collection marks back through `WithMarks`.",
+            "refs": [
+              "h6"
+            ]
+          },
+          {
+            "text": "The tuple branch does the same, including its null result.",
+            "refs": [
+              "h6"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Tests pin the nested mark",
+        "subtitle": "List case in TestOne",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 4,
+            "to": 18
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This test puts a mark on `secret` and expects `public` to stay unmarked.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Sensitivity is now more precise",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Attributes beside a sensitive one are no longer marked sensitive in `one()` results.",
+            "refs": [
+              "pr",
+              "h7"
+            ]
+          },
+          {
+            "text": "Sets still carry nested marks at the root, a `cty` limitation.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "The added cases cover lists and tuples, not the unknown-length path that now uses `WithMarks`.",
+            "refs": [
+              "h4",
+              "h7",
+              "h8"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the exposure change: attributes beside a sensitive one can now reach non-sensitive outputs.",
+            "refs": [
+              "pr",
+              "issue",
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Use the issue's configuration",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Save the issue's configuration as `main.tf` and run `terraform plan`.",
+            "refs": [
+              "issue"
+            ]
+          },
+          {
+            "text": "Confirm `via_one` and `via_index` are both accepted.",
+            "refs": [
+              "issue"
+            ]
+          },
+          {
+            "text": "Run `TestOne`, including the new list and tuple cases.",
+            "refs": [
+              "pr",
+              "h7",
+              "h8"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test it, plan the issue's configuration and confirm `via_one` is accepted.",
+            "refs": [
+              "issue"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "Nothing major. The script doesn't say that the null and unknown return paths also keep the collection's marks (h4 and h5), though it does mention the unknown path in the risks scene.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks: AllowMarked is set, Unmark and WithMarks are used on every return path, the new tests cover lists and tuples, and the set limitation is stated. The coverage gap about the unknown-length path is also fair, because no hunk adds a test for it.",
+    "clarity": 5,
+    "clarityWhy": "A listener hears what changed, why (cty deep-unmarks and re-marks the root), how the fix works (Unmark, then WithMarks on each return path), where to look (collection.go, then the tests), and how to test it. It also names the risks."
+  }
+}

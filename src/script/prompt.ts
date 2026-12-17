@@ -26,7 +26,7 @@ Scenes, in this order:
 2. overview (only when 3 or more files matter): how the change is spread across files.
 3. code (1 to 4 scenes): the most important hunks, in an order that builds understanding. "focus" lists row ranges from that hunk's numbered rows, in the order the narration talks about them. Talk only about what is on screen: each sentence in a code scene should match its hunk.
 4. diagram (optional, only when the PR changes how parts call each other): 2 to 5 boxes named exactly as in the PR, and the arrows between them.
-5. risks: what a reviewer should check, each grounded in the diff (behaviour changes, missing tests, migrations, security, edge cases). The narration states the single most important one directly. If you see no real risk, say what is most worth double-checking.
+5. risks: what a reviewer should check, each grounded in the diff (behaviour changes, missing tests, migrations, security, edge cases). The narration states the single most important one directly. A risk must come from something in the diff: do not warn about code the PR does not show, such as callers or subclasses that may exist. If you see no real risk, say what is most worth double-checking.
 6. test: concrete steps to test the change, from the PR text or the diff.`;
 
 export const TASK = "Write the scene list for this pull request.";

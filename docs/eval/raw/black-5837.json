@@ -1,0 +1,366 @@
+{
+  "pr": "psf/black#5837",
+  "title": "Keep bracket hugging consistent with nested magic trailing commas",
+  "lines": 82,
+  "files": 4,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 25,
+  "words": 128,
+  "script": {
+    "summary": "Under the unstable hug style, Black no longer refuses to hug a sole collection argument just because it fits the line length when it contains a nested magic trailing comma. Previously, adding or removing one character could flip between the hugged and unhugged layouts (#5836).",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Consistent bracket hugging",
+        "subtitle": "even with nested magic trailing commas",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Black now hugs brackets consistently when a collection argument contains a nested magic trailing comma.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          },
+          {
+            "text": "Before, 1 character could flip the layout.",
+            "refs": [
+              "pr",
+              "issue"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Where the change lives",
+        "subtitle": "decision, detection and regression test",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`linegen.py` makes the decision, `lines.py` detects the commas, and a new case file tests them.",
+            "refs": [
+              "h2",
+              "h3",
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A stricter fit check",
+        "subtitle": "fitting on one line isn't enough",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 6,
+            "to": 9
+          },
+          {
+            "from": 10,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `_first_right_hand_split`, a body that fits the shorter line length used to block hugging.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Now it must also pass a second check: `contains_magic_trailing_comma` has to return false.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Finding nested trailing commas",
+        "subtitle": "new scan, shared comma logic",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 11,
+            "to": 22
+          },
+          {
+            "from": 24,
+            "to": 27
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`contains_magic_trailing_comma` walks the line's leaves, looking for a comma directly before a closing bracket.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "`_has_magic_trailing_comma` now holds the logic shared with the existing check.",
+            "refs": [
+              "h3",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The issue becomes a test",
+        "subtitle": "hugged input, same hugged output",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 31,
+            "to": 40
+          },
+          {
+            "from": 42,
+            "to": 51
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The new test keeps hugging with and without the trailing `X`.",
+            "refs": [
+              "h4",
+              "issue"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "scope of the new condition",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "A nested magic trailing comma at any depth now bypasses the \"do not hug\" branch.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          },
+          {
+            "text": "The new cases pass list comprehensions; none passes a dictionary as the sole argument.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "The new case file does not cover nested one-tuples or single-element subscripts.",
+            "refs": [
+              "h3",
+              "h4"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the scope: 1 nested magic trailing comma anywhere in the body now disables the single-line exception.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it yourself",
+        "subtitle": "new case, then the issue example",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `python -m pytest -q 'tests/test_format.py::test_simple_format[preview_hug_parens_nested_magic_comma]'`.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Format the issue's example with `black --unstable`, with and without the trailing `X`.",
+            "refs": [
+              "issue"
+            ]
+          },
+          {
+            "text": "Confirm both versions keep the hugged `([` and `])` layout.",
+            "refs": [
+              "h4",
+              "issue"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the new test case, then format the issue's example with `--unstable`.",
+            "refs": [
+              "pr",
+              "issue",
+              "h4"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h2 shows the fit check now also requires no nested magic comma, otherwise should_hug is True."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "Matches the h2 change and the h4 test."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "The issue shows removing one character flips the layout."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "Decision in linegen.py (h2), detection in lines.py (h3), new case file (h4)."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "Before the change, is_line_short_enough alone set should_hug = False."
+      },
+      {
+        "id": "3.said2",
+        "verdict": "imprecise",
+        "why": "The new `and not inner_body.contains_magic_trailing_comma()` is a second condition on the do-not-hug branch. The wording 'must also pass' is ambiguous about which outcome it gates. A body with a nested comma now hugs."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "imprecise",
+        "why": "The scan finds a comma followed by a closing bracket, but it also calls _has_magic_trailing_comma(leaf), which excludes one-tuples and single-element subscripts. It returns False when mode.magic_trailing_comma is off."
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": "has_magic_trailing_comma delegates to _has_magic_trailing_comma, and the new scan uses it too."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "Two cases, with and without X, have hugged input and the same hugged output."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The scan covers all leaves of the body, so nesting depth does not matter."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "Same flat scan over all leaves."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "Both test cases hug a list comprehension; no dict is the sole argument."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "The test file has no one-tuple or single-element subscript case."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": "This is the command given in the PR."
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": "This reproduces the issue example."
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": "The test expects both variants to stay hugged."
+      }
+    ],
+    "missed": "Nothing major. The script could say that the change flips the decision to hug when a nested magic comma is present, and that CI and the full suites pass.",
+    "accuracy": 4,
+    "accuracyWhy": "No wrong or unsupported statements. Two are imprecise: the 'must also pass' wording in 3.said2, and the scan description in 4.said1, which omits the one-tuple and subscript exclusions and the mode check.",
+    "clarity": 4,
+    "clarityWhy": "The what, why, where and how come across, and the risks and test steps are useful. One gap: the 'must also pass' wording could leave a listener unsure whether a nested comma leads to hugging or not hugging."
+  }
+}

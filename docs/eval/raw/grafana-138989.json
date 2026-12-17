@@ -1,0 +1,381 @@
+{
+  "pr": "grafana/grafana#138989",
+  "title": "Provisioning: Add a devenv Gitea block and a Git Sync bootstrap example",
+  "lines": 433,
+  "files": 15,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 23,
+  "words": 128,
+  "script": {
+    "summary": "Adds a devenv Docker block that runs and seeds a local Gitea server, plus a `./setup.sh provisioning-gitea` example that declares a Git Sync repository over it through `bootstrap_path`. The existing bootstrap example uses a local repository and never exercises Git; this one gives developers a git-backed instance without setting up a remote by hand.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Git Sync against local Gitea",
+        "subtitle": "A seeded Git server for devenv",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Grafana's devenv gains a local Gitea server and config pointing Git Sync at it.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "The existing bootstrap example uses a local repository, so it never exercises Git.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Server, declaration, setup",
+        "subtitle": "How the change is spread out",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A docker block runs and seeds Gitea, `provisioning-gitea` declares the repository, and `setup.sh` links the config.",
+            "refs": [
+              "h5",
+              "h16",
+              "h18"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Seeding survives restarts",
+        "subtitle": "Existing history is left alone",
+        "hunk": "h12",
+        "focus": [
+          {
+            "from": 1,
+            "to": 5
+          },
+          {
+            "from": 6,
+            "to": 6
+          },
+          {
+            "from": 14,
+            "to": 22
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`seed.sh` leaves a repository with history alone.",
+            "refs": [
+              "h12"
+            ]
+          },
+          {
+            "text": "An empty one gets its first push retried.",
+            "refs": [
+              "h12"
+            ]
+          },
+          {
+            "text": "The push sends a copy of the seed folder, because the mount is read-only.",
+            "refs": [
+              "h12"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Two settings Git Sync needs",
+        "subtitle": "Plain http and loopback URLs",
+        "hunk": "h13",
+        "focus": [
+          {
+            "from": 10,
+            "to": 11
+          },
+          {
+            "from": 13,
+            "to": 14
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The ini sets `allow_insecure`, because a token over http is otherwise rejected.",
+            "refs": [
+              "h13"
+            ]
+          },
+          {
+            "text": "`allowed_git_urls` permits the loopback hosts.",
+            "refs": [
+              "h13"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "One custom.ini at a time",
+        "subtitle": "A shared guard for both examples",
+        "hunk": "h17",
+        "focus": [
+          {
+            "from": 6,
+            "to": 24
+          },
+          {
+            "from": 27,
+            "to": 33
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`requireCustomIniSlot` stops setup when `custom.ini` is already something other than the example's own link.",
+            "refs": [
+              "h17"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Error advice, exposure, test coverage",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Unrelated `custom.ini` symlink: setup says run `undev`, which the README says leaves it untouched.",
+            "refs": [
+              "h17",
+              "h3"
+            ]
+          },
+          {
+            "text": "Port mapping `3002:3000` sets no host address, and the seeded admin password is fixed.",
+            "refs": [
+              "h5",
+              "h11"
+            ]
+          },
+          {
+            "text": "The diff adds no automated tests for `seed.sh` or the refactored `setup.sh` guards.",
+            "refs": [
+              "h11",
+              "h12",
+              "h17",
+              "h18"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "For an unrelated symlink, setup now suggests `undev`, but the README says `undev` leaves it untouched.",
+            "refs": [
+              "h17",
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it locally",
+        "subtitle": "Seed, link, run, then edit",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `make devenv sources=gitea` and wait for `[gitea-seed] ready` in the container log.",
+            "refs": [
+              "h4",
+              "pr"
+            ]
+          },
+          {
+            "text": "From `devenv`, run `./setup.sh provisioning-gitea`, then `make run` from the repository root.",
+            "refs": [
+              "h14",
+              "pr"
+            ]
+          },
+          {
+            "text": "Edit a synced dashboard in Grafana and confirm the commit appears in Gitea.",
+            "refs": [
+              "h3",
+              "h15"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test, start Gitea, run setup, then start Grafana.",
+            "refs": [
+              "pr",
+              "h14"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "requireCustomIniSlot is called by both examples. Bootstrap passes two allowed links, so 'the example's own link' is slightly loose, but the gist holds."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The PR is marked draft and has not been run end to end. Docker failed on the author's machine, so the seed has never actually executed. The video never says this, and a reviewer would want to know it.",
+    "accuracy": 5,
+    "accuracyWhy": "Each statement matches the hunks. That includes the undev advice versus the README's claim, the ini settings, the seed idempotency logic, and the test steps.",
+    "clarity": 4,
+    "clarityWhy": "The what, why and where to look are clear. Two gaps remain. The script doesn't say that auth uses the user's password as the token. It also never says the change hasn't been verified end to end."
+  }
+}

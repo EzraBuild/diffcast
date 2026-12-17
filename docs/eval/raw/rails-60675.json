@@ -1,0 +1,378 @@
+{
+  "pr": "rails/rails#60675",
+  "title": "Add `association_scope_keeps_sti_type_condition` to keep the STI type conditions of associations",
+  "lines": 326,
+  "files": 18,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 49,
+  "words": 131,
+  "script": {
+    "summary": "Adds `config.active_record.association_scope_keeps_sti_type_condition`, enabled by `load_defaults \"8.2\"`, so an association scope can no longer remove STI type conditions with `unscope` or `rewhere`. When it is disabled, removing them still works but is deprecated; narrowing within the class stays allowed.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Associations keep their STI type",
+        "subtitle": "even when the scope unscopes it",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A new option stops association scopes from removing the STI type condition.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          },
+          {
+            "text": "Without it, `unscope` or `rewhere` can make an association load other classes' records as the subclass.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One helper, three loading paths",
+        "subtitle": "plus a new framework default",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The core logic sits in `reflection.rb`, called from lazy loading, preloading and `disable_joins` code.",
+            "refs": [
+              "h5",
+              "h2",
+              "h3",
+              "h4"
+            ]
+          },
+          {
+            "text": "The option defaults to false, and `load_defaults` 8.2 enables it.",
+            "refs": [
+              "h1",
+              "h17",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Restore the condition, or warn",
+        "subtitle": "narrowing within the class is fine",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 25,
+            "to": 35
+          },
+          {
+            "from": 37,
+            "to": 40
+          },
+          {
+            "from": 42,
+            "to": 50
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`keep_sti_type_condition` does nothing if the condition is intact, or only narrowed within the class.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "With the option on, it adds the removed condition back.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "With it off, it issues a deprecation warning.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Loading checks the whole chain",
+        "subtitle": "target first, then the other classes",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 12,
+            "to": 12
+          },
+          {
+            "from": 13,
+            "to": 19
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "On load, the target class is checked first, then STI classes along the chain.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Preloading shares the helper",
+        "subtitle": "replacing its inline type handling",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 9
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Preloading uses the shared `add_sti_type_condition` instead of its own `unscope` handling.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Results can change on opt-in",
+        "subtitle": "check scopes that unscope the type",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "With the option on, `unscope(where: :type)` in an association scope no longer widens results.",
+            "refs": [
+              "pr",
+              "h9"
+            ]
+          },
+          {
+            "text": "With the option off, scopes that remove the type condition now emit deprecation warnings.",
+            "refs": [
+              "h5",
+              "h9"
+            ]
+          },
+          {
+            "text": "`to_h` with a table name now skips equalities on expressions such as `lower`.",
+            "refs": [
+              "h7",
+              "h12"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Main risk: with the option on, `count` can return fewer records.",
+            "refs": [
+              "pr",
+              "h9"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Compare both settings",
+        "subtitle": "lazy load, preload, joins, eager load",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Define `all_comments` with `unscope(where: :type)` and `class_name: \"SpecialComment\"`, then create both comment types.",
+            "refs": [
+              "pr",
+              "issue"
+            ]
+          },
+          {
+            "text": "Option on: loading, `preload`, `joins` and `eager_load` return only `SpecialComment` records.",
+            "refs": [
+              "h9",
+              "h16"
+            ]
+          },
+          {
+            "text": "Option off: `count` includes other comments and a deprecation warning appears.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test, load the association with the option on, then off.",
+            "refs": [
+              "h9",
+              "h8"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script never says that joins and eager_load already kept the type condition, so this PR makes lazy load and preload match them. That is the point of linked issue #60613. It also doesn't mention that the same applies to the type conditions of through models, or that the deprecation warning only fires on the lazy-load and preload paths.",
+    "accuracy": 5,
+    "accuracyWhy": "I checked every statement against the hunks and found no errors. In h5, keep_sti_type_condition returns early when the condition is intact or only narrowed, re-adds the clause when the option is on, and warns when it is off. h2 and h4 match the load-order and preload claims. The to_h change in h7 and its test in h12 match 6.shown3.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, how the helpers work and where to look. There is one clear gap. The script doesn't say why: lazy load and preload were inconsistent with joins and eager_load. It also leaves out the through-model case."
+  }
+}

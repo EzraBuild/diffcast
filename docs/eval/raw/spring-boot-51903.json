@@ -1,0 +1,353 @@
+{
+  "pr": "spring-projects/spring-boot#51903",
+  "title": "Support configuring the embedded LDAP listen address",
+  "lines": 129,
+  "files": 6,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 20,
+  "words": 121,
+  "script": {
+    "summary": "Adds `spring.ldap.embedded.address` so the embedded LDAP server can bind to a single address, for both LDAP and LDAPS listeners. The auto-configured client URL now uses that address, and stays on `localhost` when the address is unset or a wildcard.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Embedded LDAP gets a listen address",
+        "subtitle": "Bind to one address, not every interface",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Embedded LDAP servers can now bind to one address, using the new `spring.ldap.embedded.address` property.",
+            "refs": [
+              "pr",
+              "h10"
+            ]
+          },
+          {
+            "text": "When it is unset, the server still listens on every interface.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One property, two uses",
+        "subtitle": "Server binding and client URL",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`EmbeddedLdapProperties` holds the address, `EmbeddedLdapAutoConfiguration` binds it, and `EmbeddedLdapConnectionDetails` puts it in the client URL.",
+            "refs": [
+              "h10",
+              "h4",
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Both listeners use the address",
+        "subtitle": "LDAPS and plain LDAP",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 4
+          },
+          {
+            "from": 10,
+            "to": 15
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`createListenerConfig` reads the configured address.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "It passes it to both the LDAPS listener and the plain LDAP listener.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The client URL follows the server",
+        "subtitle": "Unset and wildcard stay on localhost",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 3,
+            "to": 6
+          },
+          {
+            "from": 10,
+            "to": 13
+          },
+          {
+            "from": 14,
+            "to": 15
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`getUrls` now calls `getHost` instead of hardcoding `localhost`.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "An unset or wildcard address still gives `localhost`.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "Any other address goes into the URL, with brackets around IPv6.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Description and code disagree",
+        "subtitle": "Confirm which behavior is intended",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Loopback: the description says `localhost`, but the code and tests use the configured address.",
+            "refs": [
+              "pr",
+              "h7",
+              "h17"
+            ]
+          },
+          {
+            "text": "IPv6 zones: the description says `%` becomes `%25`, but a test expects it unencoded.",
+            "refs": [
+              "pr",
+              "h17"
+            ]
+          },
+          {
+            "text": "`ldapsListenerUsesConfiguredAddress` checks the listener, but not the client URL or a connection.",
+            "refs": [
+              "h14"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The description and the code disagree.",
+            "refs": [
+              "pr",
+              "h7"
+            ]
+          },
+          {
+            "text": "The description keeps `localhost` for loopback addresses, but the code writes `127.0.0.1` into the URL.",
+            "refs": [
+              "pr",
+              "h7",
+              "h17"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it on loopback",
+        "subtitle": "Then try unset and IPv6",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Set `spring.ldap.embedded.address` to `127.0.0.1`; check the listen address and client URL.",
+            "refs": [
+              "h14"
+            ]
+          },
+          {
+            "text": "Leave the address unset; check that `getListenAddress` returns null.",
+            "refs": [
+              "h14"
+            ]
+          },
+          {
+            "text": "Set the address to `::1`; check that the client URL has brackets.",
+            "refs": [
+              "h17"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To try it, set the address to `127.0.0.1` and check that the client URL matches.",
+            "refs": [
+              "h14"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h4 and h7 match: address is applied to both listeners, and getHost returns localhost for null or wildcard."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches the new property and its unset default."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "h10 and h11 add the property, and h4 applies it."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "h10's Javadoc says all interfaces are used by default. The test asserts getListenAddress is null."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "The property is used for both the server bind and the client URL."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "The properties class holds the field (h10), the auto-configuration passes it to the listeners (h4), and the connection details put it in the URL (h7)."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "Both the LDAPS and LDAP listeners receive the address in h4."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h4: createListenerConfig reads embeddedProperties.getAddress()."
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": "h4 passes the address to createLDAPSConfig and to createLDAPConfig."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "Unset and wildcard return localhost. Loopback does not, which the risks scene covers."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h7: getUrls now calls getHost()."
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": "h7: address == null || isAnyLocalAddress() returns localhost."
+      },
+      {
+        "id": "4.said3",
+        "verdict": "supported",
+        "why": "h7: other addresses use the host address, and Inet6Address is wrapped in brackets."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "The description and code do differ."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "The description claims loopback keeps localhost and the zone % is encoded as %25. The code and tests do neither."
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": "h7 only maps wildcard addresses to localhost. The test shouldUseConfiguredLoopbackAddressInUrl expects ldap://127.0.0.1."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "Matches the h7 code and the loopback test in h17."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "shouldNotEncodeIpv6ZoneIdInUrl expects %5 unencoded, while the description says %25."
+      },
+      {
+        "id": "5.shown3",
+        "verdict": "supported",
+        "why": "h14: ldapsListenerUsesConfiguredAddress asserts only the listener name and listen address."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "These steps exercise the new behavior."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "This matches the listensOnConfiguredAddress test."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "The test checks the listen address and the URL ldap://127.0.0.1:port."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "The default-port test asserts getListenAddress is null."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "::1 yields ldap://[0:0:0:0:0:0:0:1]:12345, which has brackets."
+      }
+    ],
+    "missed": "Nothing important. The script could add that the docs hunk (h2) says only that all-interfaces binding gives localhost, which is another place the description and code diverge on loopback.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement checks out against the hunks, including the flagged mismatches between the description and the code on loopback and on the IPv6 zone.",
+    "clarity": 4,
+    "clarityWhy": "The script covers what changed, how it works, where to look, and the risks. It is slightly thin on why: it does not mention that a non-loopback bind would otherwise leave the client pointing at localhost. The class names also come fast when heard once."
+  }
+}

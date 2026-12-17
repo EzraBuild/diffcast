@@ -1,0 +1,431 @@
+{
+  "pr": "cli/cli#15108",
+  "title": "Default to expiring login tokens",
+  "lines": 444,
+  "files": 12,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 52,
+  "words": 129,
+  "script": {
+    "summary": "`gh auth login` now requests expiring, refreshable tokens by default, with `--no-expiring` or `expiring_credentials: disabled` to opt out. `--expiring` on login is deprecated and no longer changes the token preference, and `gh auth refresh` now suggests switching when it keeps a non-expiring token.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Expiring login tokens by default",
+        "subtitle": "opt out with --no-expiring",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`gh auth login` now requests expiring, refreshable tokens by default.",
+            "refs": [
+              "pr",
+              "h2"
+            ]
+          },
+          {
+            "text": "Pass `--no-expiring` to opt out.",
+            "refs": [
+              "pr",
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Where the change lives",
+        "subtitle": "config, login, refresh and shared auth",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The default flips in `config.go`, and the flags change in `login.go`.",
+            "refs": [
+              "h2",
+              "h7"
+            ]
+          },
+          {
+            "text": "`refresh.go` and `git_credential.go` get new messages.",
+            "refs": [
+              "h29",
+              "h32"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The config default flips",
+        "subtitle": "disabled becomes enabled",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 2,
+            "to": 6
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`expiring_credentials` now defaults to `enabled` instead of `disabled`.",
+            "refs": [
+              "h2",
+              "h1"
+            ]
+          },
+          {
+            "text": "Setting it to `disabled` still opts out.",
+            "refs": [
+              "pr",
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A new flag, an old one",
+        "subtitle": "--expiring is now deprecated",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          },
+          {
+            "from": 6,
+            "to": 7
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`--no-expiring` is the new flag on login.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "The old `--expiring` flag still exists, but is marked deprecated.",
+            "refs": [
+              "h7",
+              "h12",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "How login reads the flags",
+        "subtitle": "pasted tokens can never be expiring",
+        "hunk": "h6",
+        "focus": [
+          {
+            "from": 4,
+            "to": 6
+          },
+          {
+            "from": 16,
+            "to": 24
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "When `--no-expiring` is set, its inverse becomes the login preference.",
+            "refs": [
+              "h6"
+            ]
+          },
+          {
+            "text": "With `--with-token`, explicitly asking for an expiring token returns an error.",
+            "refs": [
+              "h6"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Refresh suggests switching",
+        "subtitle": "but keeps the current token type",
+        "hunk": "h29",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "When refresh keeps a non-expiring token and no `--expiring` flag was passed, it now suggests switching.",
+            "refs": [
+              "h29"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "old flag no longer sets the preference",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`--expiring=false` no longer opts out; it only prints a deprecation warning.",
+            "refs": [
+              "pr",
+              "h12"
+            ]
+          },
+          {
+            "text": "`--expiring` no longer overrides `expiring_credentials: disabled`; `--no-expiring=false` does.",
+            "refs": [
+              "pr",
+              "h1",
+              "h6",
+              "h7",
+              "h18"
+            ]
+          },
+          {
+            "text": "HTTPS Git operations can fail after expiry if `gh` is not the credential helper.",
+            "refs": [
+              "h32"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Setting the old `--expiring` flag to false used to opt out.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "Now it is ignored.",
+            "refs": [
+              "pr",
+              "h12"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it yourself",
+        "subtitle": "watch the requested scopes",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `gh auth login --web` and confirm `offline_access` is requested.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Repeat with `--no-expiring` and confirm `offline_access` is not requested.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Repeat with `--expiring=false` and confirm the deprecation warning appears.",
+            "refs": [
+              "pr",
+              "h12"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Log in by default, then with `--no-expiring`, and compare whether `offline_access` is requested.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "8.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "8.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "8.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "8.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "8.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script leaves out two changes. The old \"Did you know expiring tokens can be requested with --expiring?\" login hint is removed. The credential-helper warning now also suggests SSH or `--no-expiring`. It also never says that an explicit `--no-expiring=false` forces the web flow and hides the paste option in interactive mode.",
+    "accuracy": 5,
+    "accuracyWhy": "I checked every statement against the hunks and found no errors. The default flip, the new `--no-expiring` flag, the deprecated no-op `--expiring`, the `--with-token` errors, the refresh hint and the test steps all match the code and tests.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would understand what changed, how it works and where to look. The script does not say why the change was made, because the PR gives no motivation. It also skips the removed hint and the `--no-expiring=false` web-flow forcing."
+  }
+}
