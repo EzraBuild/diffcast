@@ -71,20 +71,8 @@ runs:
       with:
         node-version: 24
 
-    - name: Dependency cache key
-      id: key
-      shell: bash
-      run: echo "deps=diffcast-deps-${{ runner.os }}-${{ runner.arch }}-$(sha256sum "$GITHUB_ACTION_PATH/pnpm-lock.yaml" | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
-    - name: Restore dependencies
-      id: deps
-      uses: actions/cache@v6
-      with:
-        path: ${{ github.action_path }}/node_modules
-        key: ${{ steps.key.outputs.deps }}
-
+    # Not cached: a fresh install takes about 10 seconds, no longer than restoring a cache.
     - name: Install dependencies
-      if: steps.deps.outputs.cache-hit != 'true'
       shell: bash
       working-directory: ${{ github.action_path }}
       run: npx --yes pnpm@10.34.5 install --frozen-lockfile --prod
