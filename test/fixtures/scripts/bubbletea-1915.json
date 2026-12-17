@@ -1,0 +1,186 @@
+{
+  "summary": "Adds `View.Images`, so a view can show pictures positioned and sized in cells. Bubble Tea detects the terminal's graphics support and draws with Kitty, iTerm2, Sixel, or colored half blocks, answering the linked request for images in the CLI.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Show images in views",
+      "subtitle": "Declared in View.Images, drawn by the renderer",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Bubble Tea views can now show pictures, placed and sized in cells.",
+          "refs": ["pr", "h83"]
+        },
+        {
+          "text": "The linked issue asks for images in the CLI.",
+          "refs": ["issue"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "Three new source files",
+      "subtitle": "Wired in through tea.go and cursed_renderer.go",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`image.go` holds the public types, `image_detect.go` checks the terminal, and `image_render.go` draws.",
+          "refs": ["h26", "h27", "h32", "h45"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The Image type",
+      "subtitle": "Key and Clip are optional",
+      "hunk": "h27",
+      "focus": [
+        {
+          "from": 1,
+          "to": 16
+        },
+        {
+          "from": 35,
+          "to": 48
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`Key` identifies a picture when its image value changes.",
+          "refs": ["h27"]
+        },
+        {
+          "text": "`Clip` limits it to a rectangle, and an empty clip hides it.",
+          "refs": ["h27"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Choosing a protocol",
+      "subtitle": "Based on terminal replies and environment",
+      "hunk": "h36",
+      "focus": [
+        {
+          "from": 16,
+          "to": 20
+        },
+        {
+          "from": 27,
+          "to": 36
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`chooseImageProtocol` returns half blocks inside GNU screen.",
+          "refs": ["h36"]
+        },
+        {
+          "text": "Otherwise it prefers Kitty, then iTerm2, then Sixel, then half blocks.",
+          "refs": ["h36"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Redrawing overlay images",
+      "subtitle": "Sixel and iTerm2 only",
+      "hunk": "h45",
+      "focus": [
+        {
+          "from": 17,
+          "to": 30
+        },
+        {
+          "from": 26,
+          "to": 41
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`drawImagesOver` redraws Sixel and iTerm2 images that are new, moved, or painted over.",
+          "refs": ["h45"]
+        },
+        {
+          "text": "A cleared screen also triggers a redraw, and so does overlap with a redrawn image.",
+          "refs": ["h45"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "Detection, last row, Go version",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "`imageReply` must tell its own DA1 answers from those to earlier requests.",
+          "refs": ["h33"]
+        },
+        {
+          "text": "Sixel images are cut off at the last screen row, unless a spare row fits.",
+          "refs": ["h46", "h28"]
+        },
+        {
+          "text": "`tutorials/go.mod` moves from Go 1.24.2 to 1.26.0 and updates dependencies.",
+          "refs": ["h110"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Check `imageReply` closely: it counts device attributes answers to decide when detection ends.",
+          "refs": ["h33"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "Try the image example",
+      "subtitle": "Repeat in terminals with different protocols",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "In `examples`, run `go run ./image photo.png`, or omit the file for a generated picture.",
+          "refs": ["h21", "h23"]
+        },
+        {
+          "text": "Move with the arrows, hide with space, and press `a` for the alt screen.",
+          "refs": ["h22", "h23"]
+        },
+        {
+          "text": "Press `e` for the editor and `ctrl+z` to suspend; check nothing is left behind.",
+          "refs": ["h22", "pr"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Run the image example, then move, hide, and switch screens with the keys.",
+          "refs": ["h21", "h22"]
+        }
+      ]
+    }
+  ]
+}

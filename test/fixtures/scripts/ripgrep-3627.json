@@ -1,0 +1,169 @@
+{
+  "summary": "Adds a `RIPGREP_THREADS` environment variable that sets the default thread count when `--threads` is not passed, so users on multi-user systems can limit CPU use. It also adds an \"ENVIRONMENT VARIABLES\" section to the man page.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Default threads from the environment",
+      "subtitle": "RIPGREP_THREADS, requested in issue #3317",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "ripgrep now reads a default thread count from the `RIPGREP_THREADS` environment variable.",
+          "refs": ["pr", "h5", "h6"]
+        },
+        {
+          "text": "The issue asks for this to limit CPU use on multi-user systems.",
+          "refs": ["issue"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "4 files changed",
+      "subtitle": "Logic, docs and tests",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The logic sits in `hiargs.rs`, with docs in `defs.rs` and the man page, plus new tests in `feature.rs`.",
+          "refs": ["h1", "h3", "h5", "h6", "h7"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Parsing the variable",
+      "subtitle": "Unset, zero, valid or invalid",
+      "hunk": "h6",
+      "focus": [
+        {
+          "from": 13,
+          "to": 20
+        },
+        {
+          "from": 14,
+          "to": 21
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`threads_from_env` parses the variable as a whole number.",
+          "refs": ["h6"]
+        },
+        {
+          "text": "An unset variable or 0 gives no value, and an invalid one returns an error.",
+          "refs": ["h6"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Choosing the thread count",
+      "subtitle": "Command line first, then environment",
+      "hunk": "h5",
+      "focus": [
+        {
+          "from": 4,
+          "to": 5
+        },
+        {
+          "from": 6,
+          "to": 7
+        },
+        {
+          "from": 8,
+          "to": 24
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The variable is read only when `low.threads` is empty.",
+          "refs": ["h5"]
+        },
+        {
+          "text": "Sorting or searching one file still uses 1 thread.",
+          "refs": ["h5"]
+        },
+        {
+          "text": "Then comes the command line value, then the variable, then the default heuristic.",
+          "refs": ["h5"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "Zero does not override",
+      "subtitle": "Code and man page disagree",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "`--threads` set to 0 falls through to `RIPGREP_THREADS`, despite the documented override.",
+          "refs": ["h1", "h3", "h5"]
+        },
+        {
+          "text": "An invalid value also fails sorted and single-file searches, unless a nonzero `--threads` is given.",
+          "refs": ["h1", "h5", "h6"]
+        },
+        {
+          "text": "Tests check exit codes only; the valid-value test searches 1 file, which already forces 1 thread.",
+          "refs": ["h5", "h7"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Passing 0 to `--threads` is stored as `None`, so `RIPGREP_THREADS` still applies.",
+          "refs": ["h1", "h5"]
+        },
+        {
+          "text": "The man page says any `--threads` setting overrides the variable.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "Try it yourself",
+      "subtitle": "Trace logs name the source",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Set `RIPGREP_THREADS` to 4, search a directory, and look for 4 threads in the trace log.",
+          "refs": ["h5", "h6"]
+        },
+        {
+          "text": "Add `--threads` with 2, then 0, and compare which source the log names.",
+          "refs": ["h1", "h5"]
+        },
+        {
+          "text": "Set `RIPGREP_THREADS` to `nope` without `--threads` and expect exit code 2.",
+          "refs": ["h7"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Set `RIPGREP_THREADS`, search a directory, and check the trace log.",
+          "refs": ["h5"]
+        }
+      ]
+    }
+  ]
+}

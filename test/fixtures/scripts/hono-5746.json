@@ -1,0 +1,194 @@
+{
+  "summary": "RegExpRouter, TrieRouter, LinearRouter and PatternRouter now throw `UnsupportedPathError` from `add()` when a route has a parameter named `__proto__`. Previously TrieRouter answered 500 and the other three silently dropped the key from `c.req.param()`.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Reject parameters named __proto__",
+      "subtitle": "No more silently missing keys",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Hono routers now reject any route with a parameter named `__proto__`.",
+          "refs": ["pr", "h13"]
+        },
+        {
+          "text": "Before, `TrieRouter` answered 500, while `RegExpRouter`, `LinearRouter` and `PatternRouter` dropped the key.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "One helper, four routers",
+      "subtitle": "Plus shared router tests",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The shared helper lives in `utils.ts`.",
+          "refs": ["h13"]
+        },
+        {
+          "text": "`RegExpRouter`, `TrieRouter`, `LinearRouter` and `PatternRouter` call it from `add`.",
+          "refs": ["pr", "h5", "h7", "h10", "h12"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The check: hasProtoParam",
+      "subtitle": "Matches the exact parameter name",
+      "hunk": "h13",
+      "focus": [
+        {
+          "from": 6,
+          "to": 6
+        },
+        {
+          "from": 4,
+          "to": 5
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`hasProtoParam` looks for that name after a slash and colon, with no word character following.",
+          "refs": ["h13"]
+        },
+        {
+          "text": "Per the comment, allowing the name would make `TrieRouter` slower.",
+          "refs": ["h13"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "TrieRouter throws at registration",
+      "subtitle": "Before any node is inserted",
+      "hunk": "h12",
+      "focus": [
+        {
+          "from": 11,
+          "to": 14
+        },
+        {
+          "from": 15,
+          "to": 17
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In `TrieRouter`, `add` now throws `UnsupportedPathError` before it inserts anything.",
+          "refs": ["h12"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Shared tests cover route variants",
+      "subtitle": "Regex, optional and suffixed forms",
+      "hunk": "h3",
+      "focus": [
+        {
+          "from": 6,
+          "to": 12
+        },
+        {
+          "from": 13,
+          "to": 15
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Shared tests cover plain, nested, regex, optional and `.json` forms.",
+          "refs": ["h3"]
+        },
+        {
+          "text": "Each one expects `add` to throw.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "Error timing differs by router",
+      "subtitle": "SmartRouter fails later",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "`SmartRouter` throws at `match()`, not at `add()`.",
+          "refs": ["h11", "pr"]
+        },
+        {
+          "text": "Routes using `__proto__` as a parameter name now throw instead of registering.",
+          "refs": ["h13", "h3", "h5", "h7", "h10", "h12"]
+        },
+        {
+          "text": "`SmartRouter` and `PreparedRegExpRouter` skip the shared test group.",
+          "refs": ["h8", "h11"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Check the timing.",
+          "refs": ["h11", "pr"]
+        },
+        {
+          "text": "`SmartRouter` throws at the first match, so a bad route surfaces on a request.",
+          "refs": ["h11", "pr", "h1"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "Try it yourself",
+      "subtitle": "Default app, then individual routers",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Register `/:__proto__` on a default `Hono` app and request `/x`.",
+          "refs": ["h1", "issue"]
+        },
+        {
+          "text": "Confirm the request throws and the handler is not called.",
+          "refs": ["h1"]
+        },
+        {
+          "text": "Call `add` with `/:__proto__.json` on `TrieRouter` or `PatternRouter`; expect `UnsupportedPathError`.",
+          "refs": ["h3", "h7", "h12", "pr"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "To test, register `/:__proto__` on a default app and request `/x`.",
+          "refs": ["h1"]
+        },
+        {
+          "text": "The request should throw without running the handler.",
+          "refs": ["h1"]
+        }
+      ]
+    }
+  ]
+}

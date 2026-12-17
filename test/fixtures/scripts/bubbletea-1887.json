@@ -1,0 +1,186 @@
+{
+  "summary": "The event loop now drops window-size reports that are negative, above 4096 in either direction, or larger than 1,048,576 cells in total. This stops a forged resize sequence from making the renderer allocate a huge screen buffer and getting the process OOM-killed.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Ignore implausible terminal resizes",
+      "subtitle": "Forged sizes stop at the event loop",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The event loop now drops implausible terminal resize reports before they resize the renderer.",
+          "refs": ["pr", "h3"]
+        },
+        {
+          "text": "A forged sequence could trigger a huge screen buffer and get the process OOM-killed.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "One check, one call site",
+      "subtitle": "plus a table test",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The size check lives in `screen.go`, `tea.go` calls it, and `screen_test.go` tests it.",
+          "refs": ["h1", "h2", "h3"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "What counts as plausible",
+      "subtitle": "Sign, dimension and total cells",
+      "hunk": "h1",
+      "focus": [
+        {
+          "from": 11,
+          "to": 13
+        },
+        {
+          "from": 14,
+          "to": 16
+        },
+        {
+          "from": 17,
+          "to": 17
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`isPlausibleWindowSize` first rejects negative widths or heights.",
+          "refs": ["h1"]
+        },
+        {
+          "text": "Next, it rejects either dimension above 4096.",
+          "refs": ["h1"]
+        },
+        {
+          "text": "Finally, the total cell count must not exceed `maxWindowCells`.",
+          "refs": ["h1"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Dropped in the event loop",
+      "subtitle": "Before the message filter runs",
+      "hunk": "h3",
+      "focus": [
+        {
+          "from": 1,
+          "to": 4
+        },
+        {
+          "from": 4,
+          "to": 10
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In `eventLoop`, the check runs right after `translateInputEvent`.",
+          "refs": ["h3"]
+        },
+        {
+          "text": "An implausible `WindowSizeMsg` is skipped with `continue`, before the program's filter sees it.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Table test for sizes",
+      "subtitle": "Accepted and rejected examples",
+      "hunk": "h2",
+      "focus": [
+        {
+          "from": 10,
+          "to": 18
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The table test accepts 0 by 0, and rejects 2000 by 2000 for its total size.",
+          "refs": ["h1", "h2"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "Silent drops and untested edges",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Oversized `WindowSizeMsg` values are dropped without an error or log.",
+          "refs": ["h3"]
+        },
+        {
+          "text": "The added test calls the helper directly, not the drop in `eventLoop`.",
+          "refs": ["h2", "h3"]
+        },
+        {
+          "text": "The exact limits, 4096 and `maxWindowCells`, have no test case.",
+          "refs": ["h1", "h2"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Rejected sizes are dropped silently, so neither the filter nor the model sees them.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "Unit test, then a forged report",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run the `TestIsPlausibleWindowSize` test in `screen_test.go`.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "Send a forged `CSI 8;rows;columns t` with 23000 rows and columns; confirm no resize.",
+          "refs": ["pr", "h2"]
+        },
+        {
+          "text": "Resize to a normal size like 80 by 24; confirm the model still gets `WindowSizeMsg`.",
+          "refs": ["h2", "h3"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Run `TestIsPlausibleWindowSize`, then send an oversized resize report to a running program.",
+          "refs": ["h2", "pr"]
+        }
+      ]
+    }
+  ]
+}

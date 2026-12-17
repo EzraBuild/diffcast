@@ -1,0 +1,199 @@
+{
+  "summary": "Control characters in file names are replaced with U+FFFD when ripgrep prints to a terminal, in both search output and error messages, so a file name can no longer move the cursor, clear the screen or fake output lines. C1 characters in hyperlink URLs are now percent encoded; pipes, redirected output, JSON and file contents are unchanged.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Control characters in file names",
+      "subtitle": "replaced when printing to a terminal",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "File names printed to a terminal now have control characters replaced with `U+FFFD`.",
+          "refs": ["pr"]
+        },
+        {
+          "text": "Such names can otherwise clear the screen or fake output lines.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "Printer crate and error messages",
+      "subtitle": "switched on by terminal checks",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The printer crate replaces them in output, and `messages.rs` handles error messages.",
+          "refs": ["h34", "h19", "h24", "h29", "h11"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Replacing the controls",
+      "subtitle": "C0, DEL and C1",
+      "hunk": "h34",
+      "focus": [
+        {
+          "from": 5,
+          "to": 15
+        },
+        {
+          "from": 16,
+          "to": 20
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`replace_controls` scans the bytes and swaps each control character for `U+FFFD`.",
+          "refs": ["h34"]
+        },
+        {
+          "text": "If nothing needs replacing, it returns the original bytes.",
+          "refs": ["h34"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The original path is kept",
+      "subtitle": "only the displayed name changes",
+      "hunk": "h32",
+      "focus": [
+        {
+          "from": 9,
+          "to": 18
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`with_escape` stores the cleaned name in `escaped`, separate from the original `bytes`.",
+          "refs": ["h32"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Cleaning paths in errors",
+      "subtitle": "only when stderr is a terminal",
+      "hunk": "h11",
+      "focus": [
+        {
+          "from": 13,
+          "to": 19
+        },
+        {
+          "from": 30,
+          "to": 54
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`stderr_error` checks whether stderr is a terminal.",
+          "refs": ["h11"]
+        },
+        {
+          "text": "`escape_error` then cleans paths inside `ignore` errors, including nested ones.",
+          "refs": ["h11"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Hyperlinks encode C1",
+      "subtitle": "the link keeps the real path",
+      "hunk": "h13",
+      "focus": [
+        {
+          "from": 7,
+          "to": 14
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In hyperlinks, C1 characters are now percent encoded so they cannot end the link.",
+          "refs": ["h13", "pr"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "Glob text stays raw",
+      "subtitle": "check whether that is intended",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Glob text in `ignore` errors can still send control characters to the terminal.",
+          "refs": ["h11", "h12"]
+        },
+        {
+          "text": "Tabs and newlines in file names are replaced too.",
+          "refs": ["h35"]
+        },
+        {
+          "text": "Added tests call the escape functions directly, not the terminal checks.",
+          "refs": ["h12", "h14", "h35"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Glob text in error messages stays raw: the new test expects its escape character unchanged.",
+          "refs": ["h12"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "Try a hostile file name",
+      "subtitle": "terminal first, then a pipe",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Search a file whose name contains an escape character; the terminal should show `U+FFFD`.",
+          "refs": ["pr", "h34"]
+        },
+        {
+          "text": "Pipe the same search; the file name bytes should be unchanged.",
+          "refs": ["pr"]
+        },
+        {
+          "text": "Run the new tests: `escape_path`, `escape_error_paths` and `encode_c1`.",
+          "refs": ["h35", "h12", "h14"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Search a file with an escape character in its name, in a terminal and through a pipe.",
+          "refs": ["pr"]
+        }
+      ]
+    }
+  ]
+}

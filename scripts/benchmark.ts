@@ -30,7 +30,7 @@ const started = performance.now();
 const ctx = sampleContext();
 const script = sampleScript();
 
-const tts = await phase("modelLoad", () => Kokoro.load("fp32"));
+const tts = await phase("modelLoad", () => Kokoro.load());
 const speech = await phase("speech", async () => {
   const scenes = [];
   for (const s of script.scenes) {

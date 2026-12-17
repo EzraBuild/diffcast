@@ -1,0 +1,183 @@
+{
+  "summary": "`plugin-legacy` now sets `build.cssTarget` from the resolved legacy browser targets instead of a fixed `chrome61`, because Lightning CSS, now the default CSS minifier, uses the target to decide which vendor prefixes to keep. Object-form targets get a warning and a fallback list of old browsers, and a user-set `build.cssTarget` is now overridden when legacy chunks are rendered.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Legacy CSS follows legacy targets",
+      "subtitle": "No more fixed chrome61",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`plugin-legacy` now derives `build.cssTarget` from the legacy browser targets, not a fixed `chrome61`.",
+          "refs": ["pr", "h3", "h4"]
+        },
+        {
+          "text": "With Lightning CSS as the default minifier, the old target dropped vendor prefixes Safari needs.",
+          "refs": ["issue", "pr"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The fixed target is removed",
+      "subtitle": "It applied only when unset",
+      "hunk": "h3",
+      "focus": [
+        {
+          "from": 4,
+          "to": 11
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The old code set `chrome61` only when `cssTarget` was empty.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "One helper resolves legacy targets",
+      "subtitle": "Options, then config, then default",
+      "hunk": "h2",
+      "focus": [
+        {
+          "from": 4,
+          "to": 7
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "A new helper, `resolveLegacyTargets`, picks the plugin's `targets`, then the Browserslist config, then a default query.",
+          "refs": ["h2"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Setting the new CSS target",
+      "subtitle": "Converted, or replaced by a fallback",
+      "hunk": "h4",
+      "focus": [
+        {
+          "from": 23,
+          "to": 25
+        },
+        {
+          "from": 18,
+          "to": 22
+        },
+        {
+          "from": 10,
+          "to": 16
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "For string or array targets, `browserslistToEsbuild` converts them into `cssTarget`.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "If you already set `cssTarget`, it is overridden with a warning.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "Object-form targets also warn, and use `legacyCssFallbackTargets` instead.",
+          "refs": ["h4"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Test checks for a prefix",
+      "subtitle": "Replaces the CSS file check",
+      "hunk": "h6",
+      "focus": [
+        {
+          "from": 6,
+          "to": 9
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The updated test checks that the built CSS contains the `-ms-user-select` prefix.",
+          "refs": ["h6"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "Custom cssTarget no longer wins",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "With object-form `targets`, a custom `cssTarget` is replaced, but the warning doesn't mention the override.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "CSS is shared by both builds, so modern browsers also get the legacy-targeted CSS.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "The diff adds no test for the object-form fallback or either warning.",
+          "refs": ["h4", "h6"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Check the override first: a custom `cssTarget` was respected before, but legacy builds now replace it.",
+          "refs": ["h3", "h4"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "Build, then read the CSS",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run `vite build` with `legacy()` and a `user-select: none` rule, then read `dist/assets/`.",
+          "refs": ["issue"]
+        },
+        {
+          "text": "Set `build.cssTarget` yourself and confirm the override warning appears.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "Pass object-form `targets` and confirm the fallback warning appears.",
+          "refs": ["h4"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "To test, build with the legacy plugin and confirm `-webkit-user-select` stays in the output CSS.",
+          "refs": ["issue"]
+        }
+      ]
+    }
+  ]
+}

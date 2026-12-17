@@ -1,0 +1,165 @@
+{
+  "summary": "Adds an `app.query` route decorator, a shortcut for `route` with `methods=[\"QUERY\"]`, and covers it in `test_method_route`. The author is adding it ahead of RFC 10008 being accepted because they expect it to pass.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "New `app.query` route decorator",
+      "subtitle": "for the HTTP QUERY method",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Flask gets a new route decorator, `app.query`, for the HTTP QUERY method.",
+          "refs": ["h1", "h2", "pr"]
+        },
+        {
+          "text": "RFC 10008 isn't accepted yet, but the author expects it to pass.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "Where the change lives",
+      "subtitle": "decorator, test and changelog",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The decorator lives in `scaffold.py`.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "`test_basic.py` extends an existing test, and `CHANGES.rst` adds a changelog entry.",
+          "refs": ["h4", "h1"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "A shortcut for `route`",
+      "subtitle": "same pattern as the GET shortcut",
+      "hunk": "h2",
+      "focus": [
+        {
+          "from": 4,
+          "to": 10
+        },
+        {
+          "from": 1,
+          "to": 10
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The new `query` method is a shortcut for `route` with the method set to `QUERY`.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "It passes the rule and options to `_method_route`, just like the `GET` shortcut above it.",
+          "refs": ["h2"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The route test covers `query`",
+      "subtitle": "with a fallback to `client.open`",
+      "hunk": "h4",
+      "focus": [
+        {
+          "from": 4,
+          "to": 6
+        },
+        {
+          "from": 8,
+          "to": 11
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`test_method_route` now includes `query` in its parameter list.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "If the test client lacks a matching method, the test falls back to `client.open`.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "The description says this accounts for Werkzeug not being released yet.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "start with the linked issue",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "The description closes #3193, but that issue is about session data in threads.",
+          "refs": ["pr", "issue"]
+        },
+        {
+          "text": "RFC 10008 is not accepted yet, and `query` is a new public method.",
+          "refs": ["pr", "h2"]
+        },
+        {
+          "text": "The test fallback uses `capitalize` on the method name, while the decorator registers `QUERY`.",
+          "refs": ["h4", "h2"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Check the linked issue first: #3193 is about session data in threads, not the QUERY method.",
+          "refs": ["pr", "issue", "h2"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run `test_method_route` in `tests/test_basic.py`.",
+          "refs": ["h4"]
+        },
+        {
+          "text": "Register a view with `app.query` on the `/` route.",
+          "refs": ["h1", "h2", "h4"]
+        },
+        {
+          "text": "Call `client.open` with method `QUERY` and check the response body.",
+          "refs": ["h4", "h2"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Run `test_method_route`, then send a QUERY request.",
+          "refs": ["h4", "h2"]
+        }
+      ]
+    }
+  ]
+}
