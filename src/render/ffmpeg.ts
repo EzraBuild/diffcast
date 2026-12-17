@@ -12,90 +12,128 @@ export function ffmpegPath(): string {
   return path;
 }
 
-/** Runs FFmpeg to completion. Rejects with the tail of stderr on failure. */
-export async function runFfmpeg(args: string[]): Promise<void> {
-  const proc = spawn(ffmpegPath(), ["-hide_banner", "-loglevel", "error", "-y", ...args], {
-    stdio: ["ignore", "ignore", "pipe"],
-  });
+const COMMON = ["-hide_banner", "-loglevel", "error", "-y"];
+
+/** Starts FFmpeg and resolves when it ends, or rejects with the end of what it printed. */
+function start(args: string[], stdin: "pipe" | "ignore") {
+  const proc = spawn(ffmpegPath(), [...COMMON, ...args], { stdio: [stdin, "ignore", "pipe"] });
   let stderr = "";
-  proc.stderr.on("data", (d: Buffer) => {
+  proc.stderr?.on("data", (d: Buffer) => {
     stderr = (stderr + d.toString()).slice(-4000);
   });
-  const [code] = (await once(proc, "close")) as [number | null];
-  if (code !== 0) throw new Error(`FFmpeg exited with ${code}: ${stderr.trim()}`);
+  const done = new Promise<void>((resolve, reject) => {
+    proc.on("error", (err) => reject(new Error(`Could not start FFmpeg: ${err.message}`)));
+    proc.on("close", (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg stopped (${signal ?? `exit ${code}`}): ${stderr.trim()}`));
+    });
+  });
+  // The caller awaits `done` at the end; until then a rejection must not look unhandled.
+  done.catch(() => {});
+  return { proc, done };
 }
+
+export const runFfmpeg = (args: string[]): Promise<void> => start(args, "ignore").done;
 
 export interface EncoderOptions {
   width: number;
   height: number;
   fps: number;
-  audioPath?: string;
   outPath: string;
-  crf?: number;
+  audioPath?: string | undefined;
+  /** FFmpeg metadata file with chapter marks. */
+  chapterFile?: string | undefined;
 }
 
 /** Streams raw RGBA frames into FFmpeg and writes an H.264 MP4. */
 export class FrameEncoder {
   private readonly proc;
-  private stderr = "";
-  private readonly closed: Promise<[number | null]>;
+  private readonly done: Promise<void>;
+  private ended = false;
 
-  constructor(opts: EncoderOptions) {
-    const args = [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-y",
-      "-f",
-      "rawvideo",
-      "-pix_fmt",
-      "rgba",
-      "-s",
-      `${opts.width}x${opts.height}`,
-      "-r",
-      String(opts.fps),
-      "-i",
-      "pipe:0",
-    ];
-    if (opts.audioPath) args.push("-i", opts.audioPath);
-    args.push(
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-tune",
-      "stillimage",
-      "-crf",
-      String(opts.crf ?? 23),
-      "-pix_fmt",
-      "yuv420p",
-    );
-    if (opts.audioPath) args.push("-c:a", "aac", "-b:a", "96k", "-ac", "1", "-shortest");
-    args.push("-movflags", "+faststart", opts.outPath);
-    this.proc = spawn(ffmpegPath(), args, { stdio: ["pipe", "ignore", "pipe"] });
-    this.proc.stderr.on("data", (d: Buffer) => {
-      this.stderr = (this.stderr + d.toString()).slice(-4000);
+  constructor(o: EncoderOptions) {
+    const args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${o.width}x${o.height}`];
+    args.push("-r", String(o.fps), "-i", "pipe:0");
+    let inputs = 1;
+    const map = ["-map", "0:v"];
+    if (o.audioPath) {
+      args.push("-i", o.audioPath);
+      map.push("-map", `${inputs++}:a`);
+    }
+    if (o.chapterFile) {
+      args.push("-f", "ffmetadata", "-i", o.chapterFile);
+      map.push("-map_metadata", String(inputs), "-map_chapters", String(inputs));
+      inputs++;
+    }
+    args.push(...map, "-c:v", "libx264", "-preset", "veryfast", "-crf", "22");
+    // Typical videos stay far below this; it makes the 25 MB budget impossible to break.
+    args.push("-maxrate", "2500k", "-bufsize", "5000k");
+    // Tagged and converted as BT.709, so the near-black and the accent look the same everywhere.
+    args.push("-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p");
+    args.push("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709");
+    if (o.audioPath)
+      args.push(
+        "-af",
+        "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "96k",
+        "-ar",
+        "48000",
+      );
+    args.push("-movflags", "+faststart", o.outPath);
+    const { proc, done } = start(args, "pipe");
+    this.proc = proc;
+    this.done = done.finally(() => {
+      this.ended = true;
     });
-    this.closed = once(this.proc, "close") as Promise<[number | null]>;
-    // If FFmpeg exits early, writes fail with EPIPE. Keep that from crashing the process;
-    // finish() reports FFmpeg's own error instead.
-    this.proc.stdin.on("error", () => {});
+    this.done.catch(() => {});
+    // If FFmpeg stops early, writes fail with EPIPE; finish() reports the real reason.
+    proc.stdin?.on("error", () => {});
   }
 
   /** Writes one frame. The buffer is copied, so the caller may draw over it right away. */
   async write(rgba: Buffer): Promise<void> {
-    if (this.proc.exitCode !== null || this.proc.stdin.destroyed) {
-      await this.finish();
+    const { stdin } = this.proc;
+    if (this.ended || !stdin || stdin.destroyed) {
+      await this.done;
       throw new Error("FFmpeg stopped before all frames were written");
     }
-    if (!this.proc.stdin.write(Buffer.from(rgba))) {
-      await Promise.race([once(this.proc.stdin, "drain"), this.closed]);
-    }
+    if (stdin.write(Buffer.from(rgba))) return;
+    // once() rejects with EPIPE if FFmpeg just died. Wait for FFmpeg's own error instead.
+    await Promise.race([once(stdin, "drain").catch(() => this.done), this.done]);
   }
 
   async finish(): Promise<void> {
-    this.proc.stdin.end();
-    const [code] = await this.closed;
-    if (code !== 0) throw new Error(`FFmpeg exited with ${code}: ${this.stderr.trim()}`);
+    this.proc.stdin?.end();
+    await this.done;
   }
+}
+
+/** Makes a looping GIF from parts of a video, given as [start, end] in seconds. */
+export function encodeGif(
+  video: string,
+  out: string,
+  cuts: Array<[number, number]>,
+  opts: { width?: number; fps?: number } = {},
+): Promise<void> {
+  const { width = 800, fps = 12 } = opts;
+  if (cuts.length === 0) throw new Error("The GIF needs at least one cut");
+  const trims = cuts.map(
+    ([a, b], i) => `[0:v]trim=${a.toFixed(3)}:${b.toFixed(3)},setpts=PTS-STARTPTS[c${i}]`,
+  );
+  const joined = `${cuts.map((_, i) => `[c${i}]`).join("")}concat=n=${cuts.length}:v=1[v]`;
+  const small = `[v]fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b]`;
+  const palette = "[a]palettegen=max_colors=128:stats_mode=diff[p]";
+  const use = "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle";
+  return runFfmpeg([
+    "-i",
+    video,
+    "-filter_complex",
+    [...trims, joined, small, palette, use].join(";"),
+    "-loop",
+    "0",
+    out,
+  ]);
 }
