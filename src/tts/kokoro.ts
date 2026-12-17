@@ -4,39 +4,41 @@ import { env } from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
 
 export const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
-export type KokoroDtype = "fp32" | "q8";
 
 export interface Speech {
   samples: Float32Array;
   sampleRate: number;
 }
 
-/** Where models are cached between runs. CI caches this folder. */
+type KokoroVoice = NonNullable<NonNullable<Parameters<KokoroTTS["generate"]>[1]>["voice"]>;
+
+/** Where models are kept between runs. CI caches this folder. */
 export function modelCacheDir(): string {
   return process.env.DIFFCAST_MODEL_CACHE ?? join(homedir(), ".cache", "diffcast", "models");
 }
 
 /** Local, free text-to-speech with Kokoro-82M (Apache-2.0) on the CPU. */
-type KokoroVoice = NonNullable<NonNullable<Parameters<KokoroTTS["generate"]>[1]>["voice"]>;
-
 export class Kokoro {
   private readonly tts: KokoroTTS;
+  private readonly voice: KokoroVoice;
 
-  private constructor(tts: KokoroTTS) {
+  private constructor(tts: KokoroTTS, voice: KokoroVoice) {
     this.tts = tts;
+    this.voice = voice;
   }
 
-  static async load(dtype: KokoroDtype = "q8"): Promise<Kokoro> {
+  static async load(voice = "af_heart"): Promise<Kokoro> {
     env.cacheDir = modelCacheDir();
-    const tts = await KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype, device: "cpu" });
-    return new Kokoro(tts);
+    // Full precision: on a CPU it is 2.7 times faster than the quantised model.
+    const tts = await KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype: "fp32", device: "cpu" });
+    const known = Object.keys(tts.voices);
+    if (!known.includes(voice))
+      throw new Error(`Unknown voice "${voice}". Use one of: ${known.join(", ")}`);
+    return new Kokoro(tts, voice as KokoroVoice);
   }
 
-  async speak(text: string, voice = "af_heart", speed = 1): Promise<Speech> {
-    const audio = await this.tts.generate(text, {
-      voice: voice as KokoroVoice,
-      speed,
-    });
+  async speak(text: string): Promise<Speech> {
+    const audio = await this.tts.generate(text, { voice: this.voice });
     return { samples: audio.audio, sampleRate: audio.sampling_rate };
   }
 }

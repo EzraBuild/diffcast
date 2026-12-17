@@ -1,0 +1,186 @@
+{
+  "summary": "Replaces two `.partition(\":\")` calls with `urlsplit`, in `Flask.run()` and the test client's `session_transaction`, because IPv6 addresses contain colons and were parsed incorrectly. Adds an IPv6 test for each.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Parse IPv6 addresses correctly",
+      "subtitle": "urlsplit replaces partition in 2 places",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Flask now parses IPv6 addresses with `urlsplit` in 2 places that used `partition`.",
+          "refs": ["h2", "h5", "pr"]
+        },
+        {
+          "text": "Splitting at a colon broke `session_transaction` and `run`, because IPv6 addresses contain colons.",
+          "refs": ["issue"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "2 fixes, 2 test files",
+      "subtitle": "4 files changed, +23 -5",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The fixes are in `app.py` and `testing.py`, each with new test coverage.",
+          "refs": ["h2", "h5", "h6", "h7"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "run parses SERVER_NAME with urlsplit",
+      "subtitle": "hostname and port replace manual splitting",
+      "hunk": "h2",
+      "focus": [
+        {
+          "from": 3,
+          "to": 4
+        },
+        {
+          "from": 5,
+          "to": 7
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In `run`, `SERVER_NAME` used to be split at its first colon.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "Now `urlsplit` parses it, and `hostname` and `port` supply the host and port defaults.",
+          "refs": ["h2", "h3"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Port selection checks for None",
+      "subtitle": "the int conversion is gone",
+      "hunk": "h3",
+      "focus": [
+        {
+          "from": 2,
+          "to": 3
+        },
+        {
+          "from": 4,
+          "to": 7
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "An explicit `port` argument still wins.",
+          "refs": ["h3"]
+        },
+        {
+          "text": "Otherwise `sn_port` applies when it is not `None`.",
+          "refs": ["h3"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Session cookies use the parsed host",
+      "subtitle": "localhost is the fallback",
+      "hunk": "h5",
+      "focus": [
+        {
+          "from": 3,
+          "to": 5
+        },
+        {
+          "from": 5,
+          "to": 5
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In the test client, `session_transaction` passes a host when it updates cookies.",
+          "refs": ["h5"]
+        },
+        {
+          "text": "That host now comes from `host_url`, with `localhost` as the fallback.",
+          "refs": ["h5"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "port parsing now happens earlier",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "`server_url.port` is read before the explicit `port` check; try a malformed `SERVER_NAME` port.",
+          "refs": ["h2", "h3"]
+        },
+        {
+          "text": "The new `localhost` fallback in `session_transaction` has no dedicated test in the diff.",
+          "refs": ["h5", "h7"]
+        },
+        {
+          "text": "`CHANGES.rst` is not among the changed files, though the PR template asks for an entry.",
+          "refs": ["pr"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Check malformed `SERVER_NAME` ports: `run` now parses the port even when you pass one explicitly.",
+          "refs": ["h2", "h3"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "both new cases use [::1]",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run `test_session_transaction_ipv6` in `tests/test_testing.py`; the response should be `42`.",
+          "refs": ["h7"]
+        },
+        {
+          "text": "Run `test_run_from_config` in `tests/test_basic.py`; expect host `::1` and port `8080`.",
+          "refs": ["h6"]
+        },
+        {
+          "text": "Set `SERVER_NAME` to `[::1]:8080` and call `run` without a host or port.",
+          "refs": ["h2", "h6"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Run the 2 new test cases, which use `[::1]` with a port.",
+          "refs": ["h6", "h7"]
+        }
+      ]
+    }
+  ]
+}

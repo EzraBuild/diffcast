@@ -1,0 +1,178 @@
+{
+  "summary": "All app and request teardown callbacks and signals now run even if some raise errors. Errors are collected and raised at the end, as an `ExceptionGroup` on Python 3.11+ or as the first error on 3.10; previously the docs said teardown callbacks must not fail.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "All teardown callbacks now run",
+      "subtitle": "errors are collected, then raised",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Flask now runs all teardown callbacks, even when some raise errors.",
+          "refs": ["pr", "h1"]
+        },
+        {
+          "text": "Previously, the docs said they must not fail.",
+          "refs": ["pr", "h2"]
+        }
+      ]
+    },
+    {
+      "type": "overview",
+      "title": "One helper, two callers",
+      "subtitle": "plus docs, changelog and tests",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "A new helper lives in `helpers.py`, and `app.py` and `ctx.py` both use it.",
+          "refs": ["h9", "h3", "h6"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The error collector",
+      "subtitle": "record now, raise later",
+      "hunk": "h9",
+      "focus": [
+        {
+          "from": 6,
+          "to": 26
+        },
+        {
+          "from": 28,
+          "to": 34
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`_CollectErrors` is a context manager that records an error and silences it.",
+          "refs": ["h9"]
+        },
+        {
+          "text": "On Python 3.11 and up, `raise_any` raises a group; older versions get the first error.",
+          "refs": ["h9"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Request teardown keeps going",
+      "subtitle": "callbacks and signal are both wrapped",
+      "hunk": "h4",
+      "focus": [
+        {
+          "from": 10,
+          "to": 23
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "In `do_teardown_request`, each callback runs inside the collector, and so does the `request_tearing_down` signal.",
+          "refs": ["h4"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Popping the context",
+      "subtitle": "a second layer of collection",
+      "hunk": "h7",
+      "focus": [
+        {
+          "from": 6,
+          "to": 27
+        },
+        {
+          "from": 21,
+          "to": 22
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "`pop` collects errors from request teardown, closing the request, app teardown and the `appcontext_popped` signal.",
+          "refs": ["h7"]
+        },
+        {
+          "text": "The `_cv_app` reset stays outside the collector.",
+          "refs": ["h7"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "The raised exception type changes",
+      "subtitle": "check existing error handlers",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "On Python 3.11+, teardown errors arrive nested in groups, even when only 1 occurs.",
+          "refs": ["h9", "h7"]
+        },
+        {
+          "text": "On Python 3.10, only the first collected error is raised; later ones are not reported.",
+          "refs": ["h9", "pr"]
+        },
+        {
+          "text": "`test_robust_teardown` does not cover errors from `_request.close` or `appcontext_popped`.",
+          "refs": ["h11", "h7"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "On Python 3.11 and up, code catching a specific teardown error now gets an exception group.",
+          "refs": ["h9", "h7", "pr"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "4 failures, 4 calls",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run `test_robust_teardown` in `tests/test_appctx.py` on Python 3.11 or newer.",
+          "refs": ["h11"]
+        },
+        {
+          "text": "Run it again on Python 3.10 and expect a `ValueError` from `request_teardown`.",
+          "refs": ["h11", "pr"]
+        },
+        {
+          "text": "Run the updated basic, blueprint, helper and testing tests.",
+          "refs": ["h12", "h15", "h17", "h20"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "Run `test_robust_teardown`, where 4 handlers raise and the count must reach 4.",
+          "refs": ["h11"]
+        }
+      ]
+    }
+  ]
+}

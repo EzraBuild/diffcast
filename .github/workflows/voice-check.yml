@@ -1,0 +1,50 @@
+name: Voice check
+
+# Whisper listens to the voice and writes down what it hears. Runs when the speech rules
+# change. It takes several minutes and two large models, so it is not part of every PR.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/tts/speakable.ts"
+      - "scripts/voice-check.ts"
+      - ".github/workflows/voice-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  listen:
+    name: listen (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # "raw" is only a comparison, so it runs by hand.
+        mode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["rules","raw"]' || '["rules"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/diffcast/models
+          key: voice-check-v1
+      - name: Listen
+        shell: bash
+        run: |
+          node scripts/voice-check.ts test/fixtures/scripts/*.json ${{ matrix.mode == 'raw' && '--raw' || '' }} | tee heard.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### ${{ matrix.mode }}'
+            echo '```'
+            cat heard.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

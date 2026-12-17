@@ -1,0 +1,178 @@
+{
+  "summary": "The native `vite:oxc` plugin now checks `config.command` instead of `config.mode`, so builds with `build.sourcemap: false` no longer generate transform sourcemaps. The PR says these unused maps cost memory because rolldown keeps them until render.",
+  "scenes": [
+    {
+      "type": "intro",
+      "title": "Skip unused native sourcemaps",
+      "subtitle": "when build.sourcemap is false",
+      "hunk": "",
+      "focus": [],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The native `vite:oxc` plugin now skips sourcemaps in builds when `build.sourcemap` is false.",
+          "refs": ["pr", "h4"]
+        },
+        {
+          "text": "Rolldown keeps those unused maps until render, and they took 493 MiB at peak in a synthetic app.",
+          "refs": ["pr"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The old check used mode",
+      "subtitle": "mode is production by default",
+      "hunk": "h5",
+      "focus": [
+        {
+          "from": 13,
+          "to": 16
+        },
+        {
+          "from": 29,
+          "to": 31
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The old check compared `config.mode` with `build`.",
+          "refs": ["h5"]
+        },
+        {
+          "text": "That is the user mode, `production` by default, so sourcemaps stayed on.",
+          "refs": ["pr", "h5"]
+        },
+        {
+          "text": "The inline block is gone, and the plugin now calls `resolveNativeTransformPluginOptions`.",
+          "refs": ["h5"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "The new check uses command",
+      "subtitle": "inside an extracted helper",
+      "hunk": "h4",
+      "focus": [
+        {
+          "from": 4,
+          "to": 6
+        },
+        {
+          "from": 16,
+          "to": 18
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The new exported helper takes the environment config.",
+          "refs": ["h4", "h5"]
+        },
+        {
+          "text": "It checks `config.command`, so builds follow `build.sourcemap`, while other commands still get sourcemaps.",
+          "refs": ["h4"]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Build and serve under test",
+      "subtitle": "with different sourcemap settings",
+      "hunk": "h2",
+      "focus": [
+        {
+          "from": 5,
+          "to": 10
+        },
+        {
+          "from": 20,
+          "to": 22
+        }
+      ],
+      "items": [],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The tests cover build and serve.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "Only a build with sourcemap set to `false` expects no maps.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "Each case checks the options returned by the helper.",
+          "refs": ["h2"]
+        }
+      ]
+    },
+    {
+      "type": "risks",
+      "title": "What to check",
+      "subtitle": "options are tested, output is not",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Tests assert resolved options, not the output or memory use of a real build.",
+          "refs": ["h2"]
+        },
+        {
+          "text": "Builds with `build.sourcemap: false` stop producing native transform maps; confirm nothing downstream needs them.",
+          "refs": ["h4", "pr"]
+        },
+        {
+          "text": "Option resolution moved into a helper; confirm the defaults and passed fields match the old block.",
+          "refs": ["h4", "h5"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "The main gap: the new tests do not run a real build.",
+          "refs": ["h2"]
+        }
+      ]
+    },
+    {
+      "type": "test",
+      "title": "How to test it",
+      "subtitle": "unit tests, then real builds",
+      "hunk": "",
+      "focus": [],
+      "items": [
+        {
+          "text": "Run `oxc.spec.ts`; the build case with sourcemap `false` should pass.",
+          "refs": ["h2", "pr"]
+        },
+        {
+          "text": "Restore the `config.mode` check in the helper and confirm that case fails.",
+          "refs": ["pr", "h4", "h5"]
+        },
+        {
+          "text": "Build with `build.sourcemap` set to `true` and `'hidden'`, and confirm maps are still generated.",
+          "refs": ["h2", "h4"]
+        }
+      ],
+      "nodes": [],
+      "edges": [],
+      "narration": [
+        {
+          "text": "To test it, run `oxc.spec.ts`, then try builds with sourcemaps on and off.",
+          "refs": ["h2", "h4"]
+        }
+      ]
+    }
+  ]
+}
