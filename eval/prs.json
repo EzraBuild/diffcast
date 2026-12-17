@@ -1,0 +1,102 @@
+[
+  {
+    "pr": "fastapi/fastapi#14490",
+    "title": "🐛 Fix OpenAPI for response model with nested computed field",
+    "lines": 420
+  },
+  {
+    "pr": "django/django#22177",
+    "title": "Fixed #37436 -- Avoided overwriting when FETCH_PEERS fetches deferred fields.",
+    "lines": 89
+  },
+  {
+    "pr": "psf/black#5837",
+    "title": "Keep bracket hugging consistent with nested magic trailing commas",
+    "lines": 82
+  },
+  {
+    "pr": "home-assistant/core#198413",
+    "title": "Accept the gateways of other brands in Intesis Modbus",
+    "lines": 91
+  },
+  {
+    "pr": "rails/rails#60675",
+    "title": "Add `association_scope_keeps_sti_type_condition` to keep the STI type conditions of associations",
+    "lines": 326
+  },
+  {
+    "pr": "laravel/framework#62970",
+    "title": "[13.x] Restore automatic eager loading for unserialized collections",
+    "lines": 78
+  },
+  {
+    "pr": "spring-projects/spring-boot#51903",
+    "title": "Support configuring the embedded LDAP listen address",
+    "lines": 129
+  },
+  {
+    "pr": "dotnet/aspnetcore#70988",
+    "title": "Release upgraded connection slot when UpgradeAsync fails",
+    "lines": 135
+  },
+  {
+    "pr": "hashicorp/terraform#39578",
+    "title": "funcs: one() no longer marks the entire result as sensitive",
+    "lines": 82
+  },
+  {
+    "pr": "grafana/grafana#138989",
+    "title": "Provisioning: Add a devenv Gitea block and a Git Sync bootstrap example",
+    "lines": 433
+  },
+  {
+    "pr": "cli/cli#15108",
+    "title": "Default to expiring login tokens",
+    "lines": 444
+  },
+  {
+    "pr": "facebook/react#38283",
+    "title": "[Flight] Assign a late `Error.cause` on the Error in DEV",
+    "lines": 96
+  },
+  {
+    "pr": "vuejs/core#16719",
+    "title": "perf(vapor): tree-shake KeepAlive filter matching and optional runtime paths",
+    "lines": 1294
+  },
+  {
+    "pr": "sveltejs/svelte#19743",
+    "title": "feat: deprecate actions (`use:`) in favour of attachments (`{@attach …}`)",
+    "lines": 97
+  },
+  {
+    "pr": "astral-sh/ruff#31934",
+    "title": "[ty] Skip comparing bounds with disjoint literal type arguments",
+    "lines": 45
+  },
+  {
+    "pr": "tokio-rs/tokio#8840",
+    "title": "docs: format code in doc string",
+    "lines": 32
+  },
+  {
+    "pr": "redis/redis#16520",
+    "title": "Replicas with the same offset queue up for election",
+    "lines": 100
+  },
+  {
+    "pr": "ktorio/ktor#6025",
+    "title": "KTOR-10045 Fix WebRTC peer messages can fill an unbounded queue",
+    "lines": 560
+  },
+  {
+    "pr": "elixir-lang/elixir#16294",
+    "title": "Distinguish same-path umbrella files in mix xref graph",
+    "lines": 106
+  },
+  {
+    "pr": "denoland/deno#37096",
+    "title": "feat(publish): run the jsr CLI for `deno publish` and `deno pack`",
+    "lines": 11428
+  }
+]

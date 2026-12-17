@@ -1,0 +1,402 @@
+{
+  "pr": "tokio-rs/tokio#8840",
+  "title": "docs: format code in doc string",
+  "lines": 32,
+  "files": 9,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 41,
+  "words": 130,
+  "script": {
+    "summary": "Formats code examples in Tokio's doc comments, continuing #8833: one import is sorted, one block is re-indented, spaces are added, and extra empty comment lines are removed. Every changed line is a comment.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Formatting code in doc comments",
+        "subtitle": "A continuation of #8833",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Code examples inside Tokio's doc comments get a formatting pass.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "It continues #8833, using unstable formatter features and picking only some of the changes.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Where the edits land",
+        "subtitle": "Mostly the stream extension docs",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Most edits are in `stream_ext.rs`.",
+            "refs": [
+              "pr",
+              "h2",
+              "h3",
+              "h4",
+              "h5"
+            ]
+          },
+          {
+            "text": "`join_map.rs` and `barrier.rs` get spacing fixes.",
+            "refs": [
+              "h9",
+              "h11",
+              "h12"
+            ]
+          },
+          {
+            "text": "The other files only lose an empty comment line.",
+            "refs": [
+              "h1",
+              "h6",
+              "h7",
+              "h8",
+              "h10",
+              "h13"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Assertions get correct indentation",
+        "subtitle": "The block lacked one space",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 18
+          },
+          {
+            "from": 1,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In the `merge` example, the assertions move right by one space.",
+            "refs": [
+              "h3",
+              "pr"
+            ]
+          },
+          {
+            "text": "They now line up with the closing line of the spawned task above.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "One import is sorted",
+        "subtitle": "Missed in the earlier PR",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 2,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The same example also has its `tokio_stream` import reordered.",
+            "refs": [
+              "h2",
+              "pr"
+            ]
+          },
+          {
+            "text": "`Stream` now comes before `StreamExt`.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to double-check",
+        "subtitle": "Only comment lines change",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Edited examples in `stream_ext.rs` and `join_map.rs` should still compile as doc tests.",
+            "refs": [
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h9"
+            ]
+          },
+          {
+            "text": "Removed lines should be empty comment lines, with no documentation text lost.",
+            "refs": [
+              "h1",
+              "h6",
+              "h7",
+              "h8",
+              "h10",
+              "h13"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "No real risk shows up: every changed row is a comment line.",
+            "refs": [
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h6",
+              "h7",
+              "h8",
+              "h9",
+              "h10",
+              "h11",
+              "h12",
+              "h13"
+            ]
+          },
+          {
+            "text": "The most useful check is that the edited examples still compile as doc tests.",
+            "refs": [
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h9"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Doc tests and a quick read",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run the doc tests for `tokio-stream`, `tokio-util`, `tokio-test` and `tokio`.",
+            "refs": [
+              "h3",
+              "h6",
+              "h9",
+              "h10"
+            ]
+          },
+          {
+            "text": "Build the docs and read the `merge` example's indentation.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Confirm the diff touches only comment lines.",
+            "refs": [
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h6",
+              "h7",
+              "h8",
+              "h9",
+              "h10",
+              "h11",
+              "h12",
+              "h13"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the doc tests for the touched crates, then read the rendered `merge` example.",
+            "refs": [
+              "h3",
+              "h6",
+              "h9",
+              "h10"
+            ]
+          },
+          {
+            "text": "CI shows 83 checks passed and 0 failed.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "Nothing important. The script skips the other spacing fixes in stream_ext.rs (`vec![1, 2, 3]`, the `skip_while` vec) and the closure `move ||` fix in barrier.rs. It also doesn't say that the 83 CI checks aren't necessarily doc tests.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks. All changes are comment-only, and stream_ext.rs holds 10 of the 13 added lines. The other files each lose exactly one empty comment line, except join_map.rs and barrier.rs, which get spacing fixes. The merge example's assertions go from 3 to 4 spaces, and the import becomes `{Stream, StreamExt}`.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, why (a continuation of #8833), and where to look first (the merge example). The one gap is that the other spacing fixes are only mentioned in general terms, with no concrete examples."
+  }
+}

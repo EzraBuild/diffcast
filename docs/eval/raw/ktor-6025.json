@@ -1,0 +1,373 @@
+{
+  "pr": "ktorio/ktor#6025",
+  "title": "KTOR-10045 Fix WebRTC peer messages can fill an unbounded queue",
+  "lines": 560,
+  "files": 21,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 26,
+  "words": 127,
+  "script": {
+    "summary": "WebRTC data channels now buffer at most 64 unread messages by default and close with an error event on overflow, instead of filling an unbounded queue. A new `onOverflow` option replaces the deprecated `onBufferOverflow`, and `dataChannelReceiveOptions` configures channels opened by the remote peer.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Bounded WebRTC receive buffers",
+        "subtitle": "KTOR-10045: no more unbounded queue by default",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "WebRTC data channels now get a bounded receive buffer of 64 messages by default.",
+            "refs": [
+              "pr",
+              "h20",
+              "h21"
+            ]
+          },
+          {
+            "text": "Before, peer messages could fill an unbounded queue.",
+            "refs": [
+              "pr",
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Shared logic, platform wiring",
+        "subtitle": "Common code first, then each connection",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The core logic sits in `WebRtcDataChannel.kt`.",
+            "refs": [
+              "h20",
+              "h24"
+            ]
+          },
+          {
+            "text": "The Android, iOS, JVM, web and Rust connections now pass configured options to peer-opened channels.",
+            "refs": [
+              "h3",
+              "h36",
+              "h39",
+              "h56",
+              "h45"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "New receive defaults",
+        "subtitle": "The old overflow option is deprecated",
+        "hunk": "h20",
+        "focus": [
+          {
+            "from": 18,
+            "to": 32
+          },
+          {
+            "from": 42,
+            "to": 56
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The default `capacity` changes from `UNLIMITED` to `DEFAULT_CAPACITY`, and `onOverflow` defaults to `Close`.",
+            "refs": [
+              "h20"
+            ]
+          },
+          {
+            "text": "`onBufferOverflow` is deprecated and maps to the new setting.",
+            "refs": [
+              "h20"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "What happens on overflow",
+        "subtitle": "Buffer, error event, then transport",
+        "hunk": "h24",
+        "focus": [
+          {
+            "from": 15,
+            "to": 25
+          },
+          {
+            "from": 27,
+            "to": 36
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "When `trySend` fails on a full buffer, the message goes to `onUndeliveredMessage`, if set.",
+            "refs": [
+              "h24"
+            ]
+          },
+          {
+            "text": "With `Close`, it closes the buffer, emits an error event and closes the transport.",
+            "refs": [
+              "h24"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configuring peer-opened channels",
+        "subtitle": "Local channels keep their own options",
+        "hunk": "h25",
+        "focus": [
+          {
+            "from": 4,
+            "to": 14
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`dataChannelReceiveOptions` configures channels opened by the remote peer.",
+            "refs": [
+              "h25"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Check the behavior changes",
+        "subtitle": "Slow readers can now lose the channel",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Default overflow closes the channel; previously the default capacity was `UNLIMITED`.",
+            "refs": [
+              "h20",
+              "h24"
+            ]
+          },
+          {
+            "text": "Setting `BufferOverflow.SUSPEND` with a bounded `capacity` now fails a `require` check.",
+            "refs": [
+              "h22"
+            ]
+          },
+          {
+            "text": "The public `WebRtcDataChannel` constructor now also takes a `WebRtcConnectionEventsEmitter`.",
+            "refs": [
+              "h10",
+              "h23"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "By default, a channel now closes when a message arrives and 64 are already unread.",
+            "refs": [
+              "h20",
+              "h21",
+              "h24"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Overflow a peer's channel",
+        "subtitle": "Then try the other overflow modes",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Send `DEFAULT_CAPACITY` + 1 messages without reading; expect `DataChannelEvent.Error`, then a closed channel.",
+            "refs": [
+              "h33"
+            ]
+          },
+          {
+            "text": "Set `DropOldest` or `DropLatest`, overfill the buffer, and confirm the channel stays open.",
+            "refs": [
+              "h28"
+            ]
+          },
+          {
+            "text": "Set `capacity` to `Channel.UNLIMITED` through `dataChannelReceiveOptions` and send many messages.",
+            "refs": [
+              "h33"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test, overfill a peer's channel and expect an error event.",
+            "refs": [
+              "h33"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script never explains why the old SUSPEND option was dropped: a native transport can't be paused, so suspending would pile up coroutines and cause an OOM. It also leaves out two details. Buffered messages stay readable after a Close overflow. The web onmessage handler was restructured so the message is built first and emitted once.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks: the 64 default, the Close behaviour, the trySend/onUndeliveredElement path, the require check, the constructor change, the platform wiring and the test steps. Statement 6.shown2 is only slightly loose. The require check fires when the channel is constructed, not at the moment the option is set. I did not rule that imprecise.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, how overflow is handled and where to look first. There is one clear gap. The script gives no reason for deprecating SUSPEND, although the PR gives one (OOM from suspended coroutines)."
+  }
+}

@@ -108,9 +108,13 @@ export function formatContext(ctx: PullRequestContext, opts: FormatOptions = {})
     if (truncated) parts.push(`[${h.lines.length - maxRows} more rows not shown]`);
   }
   if (omitted.length) {
-    parts.push("\n## Hunks not shown (lower priority; you may mention them only by file name)");
-    for (const h of omitted)
-      parts.push(`- ${h.id} ${h.file} ${h.header} (+${h.additions} -${h.deletions})`);
+    parts.push("\n## Files with more changes than shown (you may mention them only by file name)");
+    const byFile = [...Map.groupBy(omitted, (h) => h.file)];
+    for (const [file, hunks] of byFile.slice(0, 40)) {
+      const sum = (k: "additions" | "deletions") => hunks.reduce((n, h) => n + h[k], 0);
+      parts.push(`- ${file}: ${hunks.length} more (+${sum("additions")} -${sum("deletions")})`);
+    }
+    if (byFile.length > 40) parts.push(`- and ${byFile.length - 40} more files`);
   }
 
   const text = parts.join("\n");

@@ -1,0 +1,315 @@
+{
+  "pr": "astral-sh/ruff#31934",
+  "title": "[ty] Skip comparing bounds with disjoint literal type arguments",
+  "lines": 45,
+  "files": 2,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 38,
+  "words": 130,
+  "script": {
+    "summary": "ty now skips comparing two lower bounds on the same type variable when they are instances of the same generic class with disjoint literals in any one argument position. This avoids pairwise subtype checks and unions that would split back into the same two bounds, such as those for a `frozenset` built from many literal values.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Skip comparing disjoint literal bounds",
+        "subtitle": "Fewer pairwise checks in ty",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`ty` now skips comparing 2 lower bounds when their literal type arguments are disjoint.",
+            "refs": [
+              "pr",
+              "h2"
+            ]
+          },
+          {
+            "text": "Previously, inferring one `frozenset` in App Reviews meant comparing 11,935 pairs of country codes.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A new nominal instance arm",
+        "subtitle": "Same generic class only",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 8,
+            "to": 11
+          },
+          {
+            "from": 13,
+            "to": 17
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `sequents.rs`, a new match arm handles pairs of nominal instances.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Both must be generic classes with the same origin.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "It then calls `has_incomparable_literal_argument` on their specializations; otherwise the answer is `false`.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "One disjoint pair is enough",
+        "subtitle": "Tuples and materializations opt out",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 13,
+            "to": 19
+          },
+          {
+            "from": 21,
+            "to": 27
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "That helper first returns `false` for tuples, or when either side has a `materialization_kind`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "After that, any pair of disjoint literals in the same position is enough.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Check the variance reasoning",
+        "subtitle": "The shortcut depends on it",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "One disjoint literal pair must rule out subtyping under covariance, contravariance and invariance.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Inferred bivariance is treated as covariance, according to the doc comment.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "The diff adds no tests for the new match arm or helper.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the variance reasoning: the comment says a single disjoint pair suffices for covariance, contravariance, or invariance.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try the frozenset case",
+        "subtitle": "Then measure instruction counts",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `ty check` on App Reviews, which contains the `_ALPHA2_CODES` `frozenset`.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Compare instruction counts and peak memory before and after, using a single-threaded release build.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Repeat on Bleach, where the description reports 7.3% fewer instructions.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The diff adds no tests, so start with the `frozenset` example from the description.",
+            "refs": [
+              "h2",
+              "h3",
+              "pr"
+            ]
+          },
+          {
+            "text": "Then compare instruction counts; the description reports 10% fewer on App Reviews.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script never explains why the existing disjointness check misses this case: frozenset[Literal[\"a\"]] and frozenset[Literal[\"b\"]] both admit the empty set, so they aren't trivially disjoint, yet neither is a subtype of the other. It also omits that the new arm sits inside the existing ConcreteLower/same-typevar guard.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the description and the hunks. The new nominal-instance arm, same generic origin, early false for tuples and materializations, any disjoint literal pair, the doc comment on variance, no tests added, and the reported numbers all check out.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, where to look and what to check. The gap is the missing explanation of why disjoint-literal instances aren't caught by the existing cheap check (the empty-set case). The video also doesn't say why same-origin specializations can be compared directly."
+  }
+}

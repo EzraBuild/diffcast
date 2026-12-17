@@ -1,0 +1,368 @@
+{
+  "pr": "sveltejs/svelte#19743",
+  "title": "feat: deprecate actions (`use:`) in favour of attachments (`{@attach …}`)",
+  "lines": 97,
+  "files": 14,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 22,
+  "words": 132,
+  "script": {
+    "summary": "Deprecates actions (`use:`) in favour of attachments (`{@attach ...}`) by adding an `action_deprecated` compiler warning, `@deprecated` type tags and updated docs. It restores an earlier change that had been reverted; the description says the original should have been merged later (not this year).",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Svelte deprecates actions",
+        "subtitle": "Attachments are the replacement",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Svelte actions, the `use:` directive, become deprecated in favour of attachments.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          },
+          {
+            "text": "The commit restores an earlier deprecation that had been reverted.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Compiler, types and docs",
+        "subtitle": "One deprecation, announced in three places",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The compiler gets a new warning, the public types get deprecation tags, and the docs now point to attachments.",
+            "refs": [
+              "h8",
+              "h10",
+              "h6",
+              "h7",
+              "h2",
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "The compiler now warns",
+        "subtitle": "Raised during the analyze phase",
+        "hunk": "h8",
+        "focus": [
+          {
+            "from": 10,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In the analyze phase, `UseDirective` now calls `action_deprecated` before anything else.",
+            "refs": [
+              "h8"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A new warning function",
+        "subtitle": "The message names the replacement",
+        "hunk": "h10",
+        "focus": [
+          {
+            "from": 4,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The new `action_deprecated` function issues the warning.",
+            "refs": [
+              "h10"
+            ]
+          },
+          {
+            "text": "Its message tells authors to use attachments instead.",
+            "refs": [
+              "h10"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "How to migrate an action",
+        "subtitle": "Convert it with fromAction",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 5,
+            "to": 10
+          },
+          {
+            "from": 12,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The warning docs show the migration path.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "Wrap an existing action with `fromAction`, imported from `svelte/attachments`.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "When the action takes a value, pass it as a function in the second argument.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Check the merge timing",
+        "subtitle": "Then the new warnings",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Description says the original should have been merged later, not this year.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Components using `use:` now produce an `action_deprecated` compile warning.",
+            "refs": [
+              "h8",
+              "h10"
+            ]
+          },
+          {
+            "text": "`Action` and `ActionReturn` are also tagged deprecated in the `svelte/attachments` type declarations.",
+            "refs": [
+              "h18",
+              "h19"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The main thing to check is timing: the description says the original should have merged later, not this year.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try both syntaxes",
+        "subtitle": "Only the action should warn",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Compile the `action-deprecated` sample; expect 1 warning, on line 5.",
+            "refs": [
+              "h12",
+              "h13"
+            ]
+          },
+          {
+            "text": "Compile the `runes-legacy-syntax-warnings` sample; expect `action_deprecated` on line 13.",
+            "refs": [
+              "h14",
+              "h15"
+            ]
+          },
+          {
+            "text": "Run the custom elements `action` browser test and check its expected warning.",
+            "refs": [
+              "h11"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test it, compile the `action-deprecated` sample, and expect a warning on the `use:` line only.",
+            "refs": [
+              "h12",
+              "h13"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "The branch name and commit message show a revert of a revert."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h8 puts `w.action_deprecated(node)` first in `UseDirective`, in the 2-analyze visitors."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said3",
+        "verdict": "supported",
+        "why": "The docs show `fromAction(bar, () => value)`."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The PR description says the original should have merged later. Calling it the main thing to check is an editorial choice, but the description backs it."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "h18 and h19 add `@deprecated` to `ActionReturn` and `Action` inside `declare module 'svelte/attachments'`. The same tags are also added in `svelte/action`."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": "In h12, `use:foo` is on line 5 and `{@attach foo}` is on line 6. The expected warning in h13 is only on line 5."
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": "h14 adds `use:foo` on line 13, and h15 expects the warning there."
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": "h11 adds an expected warning to the custom elements `action` test."
+      }
+    ],
+    "missed": "The script never says the change is a minor-version feature, and it never says that every `use:` directive warns, including on `svelte:body`. Both are visible in the changeset and the UseDirective hunk. Authors will see the warning in existing code, which is worth knowing.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the diff: the `action_deprecated` warning, the `UseDirective` call, the `fromAction` migration docs, the type tags and the test line numbers.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would know what changed, how the warning is raised, where to look first and how to test it. One gap: the script never says the warning fires for every `use:` directive in any component, or that this is a minor-version change. Scene 6 also spends its time on merge timing and less on review risks."
+  }
+}

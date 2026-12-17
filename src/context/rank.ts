@@ -34,6 +34,7 @@ export function scoreHunk(hunk: Hunk, file: FileChange, prTitle: string): number
   if (changedText.split("\n").some((l) => PUBLIC_API.test(l))) score += 0.4;
   if (SENSITIVE.test(changedText)) score += 0.2;
   if (hunk.additions === 0) score -= 0.3;
+  if (file.status === "removed") score *= 0.4;
   const title = words(prTitle);
   const hits = [...words(`${file.path} ${changedText}`)].filter((w) => title.has(w)).length;
   score += Math.min(0.9, hits * 0.3);

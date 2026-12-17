@@ -1,0 +1,345 @@
+{
+  "pr": "redis/redis#16520",
+  "title": "Replicas with the same offset queue up for election",
+  "lines": 100,
+  "files": 3,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 25,
+  "words": 129,
+  "script": {
+    "summary": "Replicas with the same replication offset now get different election ranks, with the smaller node name ranked better, to avoid simultaneous elections that can fail due to quorum. The election time is also adjusted on any rank change, not only an increase, and a new cluster test checks that the two replicas log different ranks.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Tied replicas queue for election",
+        "subtitle": "Node name breaks the offset tie",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Redis replicas with the same replication offset now get different election ranks.",
+            "refs": [
+              "pr",
+              "h2"
+            ]
+          },
+          {
+            "text": "With equal ranks, they could start elections together, and the election could fail due to quorum.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Node name breaks ties",
+        "subtitle": "Inside clusterGetSlaveRank",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 12,
+            "to": 12
+          },
+          {
+            "from": 13,
+            "to": 17
+          },
+          {
+            "from": 9,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`clusterGetSlaveRank` still counts replicas with a greater offset.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "On a tie, it now compares node names, and the smaller name gets the better rank.",
+            "refs": [
+              "h2",
+              "pr"
+            ]
+          },
+          {
+            "text": "It still skips itself and any replica `nodeCantFailover` rejects.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Rank changes work both ways",
+        "subtitle": "The delay can now be negative",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 3,
+            "to": 5
+          },
+          {
+            "from": 6,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This check now reacts to any rank change, not only a higher rank.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "A lower rank gives a negative delay, so `failover_auth_time` moves earlier.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Test expects different ranks",
+        "subtitle": "Read from both replica logs",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 2,
+            "to": 8
+          },
+          {
+            "from": 10,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A new test checks the election logs of both replicas: one must show rank 0, the other rank 1.",
+            "refs": [
+              "h7",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Election timing comes first",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "A rank drop now subtracts 1000 per rank step from `failover_auth_time`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "The test checks that ranks differ, not that the smaller node name gets rank 0.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "Rank patterns search the whole log, so matches could come from different elections.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check this most closely: when a rank drops, the scheduled election time now moves earlier.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Pause a primary, compare the ranks",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `tests/unit/cluster/failover.tcl`, which starts a cluster with `start_cluster 3 6`.",
+            "refs": [
+              "h6"
+            ]
+          },
+          {
+            "text": "Let both replicas sync, pause their primary, then wait for a higher epoch.",
+            "refs": [
+              "h6",
+              "pr"
+            ]
+          },
+          {
+            "text": "Look for `Start of election` in both replica logs and confirm ranks 0 and 1.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run `failover.tcl`, which pauses a primary and waits for failover.",
+            "refs": [
+              "h6"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h2 adds the name tie-break, h3 changes > to !=, and h7 adds the rank test."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches h2."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "With equal offsets, h2 gives different ranks."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "The PR description says equal ranks cause simultaneous elections that may fail on quorum."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "Matches h2."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "`slave->repl_offset > myoffset` still increments the rank."
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": "On an equal offset, `memcmp(slave->name, myself->name) < 0` increments my rank when the other name is smaller. The smaller name therefore ends up with the lower, better rank."
+      },
+      {
+        "id": "2.said3",
+        "verdict": "supported",
+        "why": "`if (slave == myself || nodeCantFailover(slave)) continue;`"
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "Matches h3."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "The condition changed from `newrank > ...` to `newrank != ...`."
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": "`added_delay = (newrank - failover_auth_rank) * 1000` is negative when the rank drops, and it is added to `failover_auth_time`."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "Matches h7."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "The test reads the logs of srv -3 and srv -6 and requires rank #0 in one and rank #1 in the other."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Matches h3."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "A rank drop now yields a negative delay, so the election time moves earlier."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "The delay is 1000 ms per rank step, and it is negative when the rank drops."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "The test only checks that one replica has rank 0 and the other rank 1. It does not check which node name got which rank."
+      },
+      {
+        "id": "5.shown3",
+        "verdict": "supported",
+        "why": "`string match` runs against the whole log with a glob, so it is not tied to a single election."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "Matches h6 and h7."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The test pauses primary 0 and waits for the epoch to increase."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "The file is tests/unit/cluster/failover.tcl and the new block uses `start_cluster 3 6`."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "`wait_for_ofs_sync` runs for both replicas, then `pause_process`, then the test waits for `cluster_current_epoch` to rise."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "The final test greps for `Start of election` with rank #0 and rank #1."
+      }
+    ],
+    "missed": "The script never says why `>` became `!=`. A replica's rank can drop after it learns peers' offsets, and the old code ignored a drop, so the election stayed delayed. The script also leaves out that this is a cherry-pick of a Valkey change.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement checks out against the hunks. The tie-break direction, the `!=` change, the negative delay and the test details are all correct.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, why, and where to look. One gap: the script doesn't explain why a rank drop matters, which is why the `!=` change is needed. It also doesn't say that the rank is recomputed while the election is waiting to start."
+  }
+}

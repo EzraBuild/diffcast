@@ -1,0 +1,384 @@
+{
+  "pr": "fastapi/fastapi#14490",
+  "title": "🐛 Fix OpenAPI for response model with nested computed field",
+  "lines": 420,
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 45,
+  "words": 127,
+  "script": {
+    "summary": "When `separate_input_output_schemas` is false, the OpenAPI schema lookup now also searches nested models and type arguments for computed fields. This fixes response models with a nested computed field referencing the input schema; lists of dataclasses with computed fields are left for later.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Nested computed fields in OpenAPI",
+        "subtitle": "Response models reference the output schema",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`FastAPI` now checks nested models for computed fields when it builds OpenAPI schemas.",
+            "refs": [
+              "pr",
+              "h1",
+              "h4"
+            ]
+          },
+          {
+            "text": "Before, a response model with a nested computed field could reference the `input` schema.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One source file, two test files",
+        "subtitle": "The logic lives in v2.py",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The fix is in `v2.py`, and two test files cover it.",
+            "refs": [
+              "h1",
+              "h2",
+              "h4",
+              "h12"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Search nested models",
+        "subtitle": "Recursion with a visited set",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 22
+          },
+          {
+            "from": 8,
+            "to": 10
+          },
+          {
+            "from": 25,
+            "to": 34
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`_annotation_has_computed_fields` searches a model and its nested models for computed fields.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "`known_models` stops it from checking the same model twice.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "`_has_computed_fields` still checks the core schema first, for dataclasses.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Check only when needed",
+        "subtitle": "Skipped when schemas are separate",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 9,
+            "to": 11
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The check runs only when `separate_input_output_schemas` is false.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "If it finds nothing, the mode is `validation`.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Regression test for nesting",
+        "subtitle": "Request and response use different schemas",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 23,
+            "to": 28
+          },
+          {
+            "from": 42,
+            "to": 49
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This test nests `ComputedItem` inside `Envelope`.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "The response must reference `Envelope-Output`, while the request references `Envelope-Input`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "Dataclass support is partial",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "A list of dataclasses with computed fields is left to a separate change.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "The recursion reads fields only from `BaseModel` types, so dataclasses nested in models are not searched.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Each `_has_computed_fields` call starts with an empty `known_models`, so results are not shared between calls.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The main gap: a list of dataclasses with computed fields is still not handled.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "Compare request and response references",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `tests/test_computed_fields.py` and `tests/test_openapi_separate_input_output_schemas.py`.",
+            "refs": [
+              "h4",
+              "h12"
+            ]
+          },
+          {
+            "text": "Create an app with `separate_input_output_schemas=False` and a POST route that takes and returns `Envelope`.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "In `app.openapi()`, check the request uses `Envelope-Input` and the response uses `Envelope-Output`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run both test files, then compare request and response references in the OpenAPI schema.",
+            "refs": [
+              "h4",
+              "h12"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script doesn't mention that the PR also keeps a single dataclass with computed fields working. The new core-schema check in `_has_computed_fields` and the dataclass tests cover it. Scene 3 does say the core schema is checked first, for dataclasses, but it never says why. The reason is that an earlier version of the fix broke that case. The script also skips the recursion test and the test that checks shared models aren't rebuilt for each route.",
+    "accuracy": 5,
+    "accuracyWhy": "I checked every statement against the hunks and found none that was wrong, unsupported or imprecise. The code logic matches what the script says: the recursion with `known_models`, the check running only when `separate_input_output_schemas` is false, and `validation` as the fallback mode. The dataclass limits match the PR note and the code. `get_args` on a dataclass returns nothing, and a fresh `known_models` is created on each call.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, how the recursion and visited set work, where to look first (v2.py) and how to test it. One gap remains. The script never explains why the old check missed nested models: it only looked at the top-level core schema. It also leaves out the dataclass handling and the recursion and performance tests."
+  }
+}

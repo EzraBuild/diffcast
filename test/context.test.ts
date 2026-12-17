@@ -407,7 +407,24 @@ describe("formatContext", () => {
     const p = formatContext(ctx, { diffBudget: 2000 });
     expect([...p.shown.values()].map((s) => s.hunk.file)).toEqual(["src/a.ts"]);
     expect(p.omitted.map((h) => h.file)).toEqual(["docs/a.md", "src/a.test.ts"]);
-    expect(p.text).toContain("Hunks not shown");
+    expect(p.text).toContain("- docs/a.md: 1 more (+50 -0)");
+  });
+
+  it("lets new code through when a PR mostly deletes files", async () => {
+    const rows = (sign: string) =>
+      Array.from({ length: 300 }, (_, i) => `${sign}export function old${i}() {}`).join("\n");
+    const gone = (n: number) => ({
+      filename: `src/old${n}.ts`,
+      status: "removed",
+      additions: 0,
+      deletions: 300,
+      patch: `@@ -1,300 +0,0 @@\n${rows("-")}`,
+    });
+    const gh = fakeGitHub({ files: [...Array.from({ length: 30 }, (_, n) => gone(n)), loginFile] });
+    const ctx = await gatherContext(gh, "acme", "api", 1);
+    const p = formatContext(ctx, { diffBudget: 12_000 });
+    expect([...p.shown.values()].some((s) => s.hunk.file === "src/login.ts")).toBe(true);
+    expect(p.text.length).toBeLessThan(20_000);
   });
 
   it("cuts very long lines", async () => {

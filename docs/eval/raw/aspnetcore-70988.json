@@ -1,0 +1,361 @@
+{
+  "pr": "dotnet/aspnetcore#70988",
+  "title": "Release upgraded connection slot when UpgradeAsync fails",
+  "lines": 135,
+  "files": 2,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 22,
+  "words": 127,
+  "script": {
+    "summary": "When `UpgradeAsync` fails during its flush, Kestrel now releases the reserved upgraded connection slot, so failed upgrades stop counting against `MaxConcurrentUpgradedConnections`. The normal connection slot is now released only after the flush succeeds, and new tests cover both slots.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Failed upgrades release their slot",
+        "subtitle": "Kestrel HTTP/1.1 connection upgrades",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Kestrel now releases the upgraded connection slot when `UpgradeAsync` fails.",
+            "refs": [
+              "pr",
+              "h1"
+            ]
+          },
+          {
+            "text": "Before, each failed upgrade kept counting against `MaxConcurrentUpgradedConnections`, which could eventually block valid upgrades.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Cleanup when the flush fails",
+        "subtitle": "then the exception continues upward",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 11,
+            "to": 14
+          },
+          {
+            "from": 15,
+            "to": 17
+          },
+          {
+            "from": 19,
+            "to": 24
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`FlushAsync` now sits inside a try block.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "On failure, `IsUpgraded` resets to false, so the same slot isn't released twice.",
+            "refs": [
+              "h1",
+              "pr"
+            ]
+          },
+          {
+            "text": "Then the stop events fire, `ReleaseOne` returns the slot, and the original exception is rethrown.",
+            "refs": [
+              "h1",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Normal slot released later",
+        "subtitle": "after the flush, not before",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 4
+          },
+          {
+            "from": 26,
+            "to": 26
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`ReleaseConnection` used to run before the flush.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "It now runs after, only when the flush succeeds.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Test: the slot is reusable",
+        "subtitle": "even with the failed connection open",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 14,
+            "to": 28
+          },
+          {
+            "from": 36,
+            "to": 50
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The new test makes the first upgrade fail with a throwing `OnStarting` callback.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "With `maxUpgraded` set to 1, a second upgrade must succeed while the failed connection stays open.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "timing and untested paths",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`ReleaseConnection` now runs after `FlushAsync`; the PR description does not mention this move.",
+            "refs": [
+              "h1",
+              "pr"
+            ]
+          },
+          {
+            "text": "A client can receive the 101 before the normal slot is free; the existing test now waits.",
+            "refs": [
+              "h1",
+              "h3"
+            ]
+          },
+          {
+            "text": "The new tests do not assert that `RequestUpgradedStop` fires on failure.",
+            "refs": [
+              "h1",
+              "h4",
+              "h5"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check the new timing: the normal connection slot is now released only after the flush completes.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "in-memory functional tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `FailedUpgradeReleasesUpgradedConnectionSlot`: the second upgrade receives a 101.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "Run `FailedUpgradeReleasesConcurrentConnectionSlot`: a second connection is rejected, and the failed one still serves requests.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "Run `UpgradedConnectionsCountsAgainstDifferentLimit`: a normal connection works once `UpgradeAsync` returns.",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run `ConnectionLimitTests`, which covers both slot types.",
+            "refs": [
+              "h4",
+              "h5"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h1 releases the upgraded slot in the catch and moves ReleaseConnection after the flush. h4 and h5 add one test for each slot."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "2.said3",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "5.shown3",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "ok"
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": "ok"
+      }
+    ],
+    "missed": "On a failed upgrade the normal connection slot is deliberately not released. The connection stays open as a normal connection and still serves requests, and the second new test (FailedUpgradeReleasesConcurrentConnectionSlot) asserts this. The script only touches on it in scene 6.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the h1 code and the tests in h2 to h6. This includes the claims about the moved ReleaseConnection, the untested stop events, and what each test asserts.",
+    "clarity": 4,
+    "clarityWhy": "The script gives the what, the why, how the catch works and where to look. One gap: it never says plainly that on failure the normal slot is kept and the connection stays usable, which is the reason ReleaseConnection moved after the flush."
+  }
+}

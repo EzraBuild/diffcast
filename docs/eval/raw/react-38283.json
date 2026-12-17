@@ -1,0 +1,378 @@
+{
+  "pr": "facebook/react#38283",
+  "title": "[Flight] Assign a late `Error.cause` on the Error in DEV",
+  "lines": 96,
+  "files": 3,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 23,
+  "words": 124,
+  "script": {
+    "summary": "In DEV, the Flight client now creates the Error first and parses `cause` and `errors` into the Error itself. Previously a cause that was not ready in time was assigned to a temporary object, so `error.cause` stayed `null`.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Late Error.cause reaches the Error",
+        "subtitle": "Flight client, DEV only",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In DEV, Flight now assigns a late `cause` to the Error itself.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Before, `error.cause` stayed `null` when the cause was not ready in time.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Before: parsed ahead of the Error",
+        "subtitle": "into a temporary object",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 17
+          },
+          {
+            "from": 20,
+            "to": 30
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The old code revives `cause` and `errors` before the Error exists.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "It passes the temporary `errorInfo` as the parent for both.",
+            "refs": [
+              "h1",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Create the Error first",
+        "subtitle": "cause and errors come later",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 1,
+            "to": 16
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The Error is now created without its cause or errors.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Parse into the Error itself",
+        "subtitle": "late values land on the right object",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 13,
+            "to": 19
+          },
+          {
+            "from": 7,
+            "to": 30
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Once the Error exists, `reviveModel` receives `error` as the parent instead.",
+            "refs": [
+              "h3",
+              "h1"
+            ]
+          },
+          {
+            "text": "`cause` is defined as a non-enumerable property, and `errors` is assigned directly.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "A test with a delayed cause",
+        "subtitle": "covers Error and AggregateError",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 6,
+            "to": 14
+          },
+          {
+            "from": 29,
+            "to": 34
+          },
+          {
+            "from": 36,
+            "to": 39
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The new test holds back the cause and confirms that the response waits.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "After `resolveCause` runs, it checks `error.cause` and `aggregate.errors`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "one gate stays, one goes",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`Error whose cause is still loading` keeps its `FIXME` gate; only the cyclic cause gate is removed.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "An Error in its own row is handed out before its `cause` arrives.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "The new Edge test covers Errors as fields, not as the reason of a rejected Promise.",
+            "refs": [
+              "h4",
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The fuzz test for a cause that is still loading keeps its `FIXME` gate in DEV.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test it",
+        "subtitle": "run both suites in DEV",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `ReactFlightDOMEdge-test.js` in DEV to check the delayed cause and errors.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "Run `ReactFlightFuzz-test.js` in DEV to check `Error with cyclic cause`.",
+            "refs": [
+              "h5"
+            ]
+          },
+          {
+            "text": "Reject a Promise with an Error whose cause loads late; check `cause` after it loads.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test it, run `ReactFlightDOMEdge-test.js` and `ReactFlightFuzz-test.js` in DEV.",
+            "refs": [
+              "h4",
+              "h5"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": "Both old reviveModel calls pass errorInfo as the parent."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "The Error is built with no options, and an AggregateError gets a placeholder []. Both are filled in later."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": "cause uses defineProperty with enumerable false. errors is assigned directly."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The `// @gate FIXME || !__DEV__` line stays on 'Error whose cause is still loading'."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "The PR description says this. No hunk shows it."
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": "The FIXME gate is removed from the cyclic cause test."
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": "This would exercise the standalone-row path, which the PR describes as assigning cause on arrival."
+      }
+    ],
+    "missed": "The script never says that the row containing the Error now waits for the late cause and errors, as it does for any other property. The new test checks exactly that. It also doesn't explain why the fuzz test 'cause still loading' is still gated, so the fuzz suite doesn't cover this fix.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement checks out against the hunks and the PR description. That includes the gate that stays on 'Error whose cause is still loading' and the gate removed from the cyclic cause test.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer would learn what changed, why, and where to look. One gap: the script doesn't say that the containing row waits for the late value, which is the mechanism that makes the fix work."
+  }
+}

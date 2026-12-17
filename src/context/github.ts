@@ -91,7 +91,9 @@ export async function gatherContext(
     if (skip) change.skipped = skip;
     else if (!f.patch) change.skipped = f.additions + f.deletions > 0 ? "too-large" : "no-patch";
     else {
-      for (const h of parsePatch(f.patch).flatMap((p) => splitHunk(p))) {
+      const pieces = parsePatch(f.patch).flatMap((p) => splitHunk(p));
+      // The start of a deleted file says what it was. The rest only crowds out new code.
+      for (const h of f.status === "removed" ? pieces.slice(0, 1) : pieces) {
         const hunk: Hunk = {
           id: `h${++hunkSeq}`,
           file: f.filename,

@@ -1,0 +1,399 @@
+{
+  "pr": "denoland/deno#37096",
+  "title": "feat(publish): run the jsr CLI for `deno publish` and `deno pack`",
+  "lines": 11428,
+  "files": 102,
+  "shape": "huge",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 26,
+  "words": 123,
+  "script": {
+    "summary": "`deno publish` and `deno pack` now type check the package, then run the external jsr CLI, replacing the publish and pack implementations in Deno. This lets JSR change how packages are published without a Deno release.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Publishing moves to the jsr CLI",
+        "subtitle": "for deno publish and deno pack",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`deno publish` and `deno pack` now run the external jsr CLI.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "That lets JSR change how packages are published without a Deno release.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "One module replaces two",
+        "subtitle": "old publish and pack code removed",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The new `jsr_cli.rs` replaces the old publish and pack modules.",
+            "refs": [
+              "pr",
+              "h24",
+              "h36"
+            ]
+          },
+          {
+            "text": "Deno keeps the flags and the type check.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Forward flags, check, then run",
+        "subtitle": "token goes through the environment",
+        "hunk": "h28",
+        "focus": [
+          {
+            "from": 5,
+            "to": 21
+          },
+          {
+            "from": 23,
+            "to": 26
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`publish` rebuilds the command-line flags, and passes the token as `JSR_TOKEN`.",
+            "refs": [
+              "h28"
+            ]
+          },
+          {
+            "text": "Then it type checks the packages and calls `run_jsr_cli`.",
+            "refs": [
+              "h28"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Type checking stays in Deno",
+        "subtitle": "slow types are left to jsr",
+        "hunk": "h30",
+        "focus": [
+          {
+            "from": 9,
+            "to": 12
+          },
+          {
+            "from": 18,
+            "to": 29
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`type_check_packages` returns early when type checking is off.",
+            "refs": [
+              "h30"
+            ]
+          },
+          {
+            "text": "The public API graph is built only for `publish` without `--allow-slow-types`.",
+            "refs": [
+              "h30",
+              "h28"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Finding the jsr binary",
+        "subtitle": "override, newest version, or cached copy",
+        "hunk": "h32",
+        "focus": [
+          {
+            "from": 6,
+            "to": 9
+          },
+          {
+            "from": 29,
+            "to": 31
+          },
+          {
+            "from": 32,
+            "to": 39
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`JSR_BIN_PATH` overrides the binary.",
+            "refs": [
+              "h32"
+            ]
+          },
+          {
+            "text": "Otherwise, `resolve_jsr_cli` picks the newest version in range.",
+            "refs": [
+              "h32"
+            ]
+          },
+          {
+            "text": "If that lookup fails, it uses the newest downloaded copy.",
+            "refs": [
+              "h32"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "What to check",
+        "subtitle": "the jsr version is not pinned",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Every jsr version in `>=0.16.0 <1.0.0` must accept the arguments Deno builds.",
+            "refs": [
+              "h27"
+            ]
+          },
+          {
+            "text": "`pack` passes `false` for `check_public_api`, so Deno skips that check; confirm it's intended.",
+            "refs": [
+              "h28",
+              "h30"
+            ]
+          },
+          {
+            "text": "The description says tests install into `target/jsr-cli`; the script says `third_party/prebuilt`.",
+            "refs": [
+              "pr",
+              "h131"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The biggest risk: newer jsr releases run without a Deno release.",
+            "refs": [
+              "h27",
+              "h32",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Try it with a fake binary",
+        "subtitle": "as the jsr_cli specs do",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Set `JSR_BIN_PATH` to `fake_jsr.sh`, or `fake_jsr.cmd` on Windows.",
+            "refs": [
+              "h66"
+            ]
+          },
+          {
+            "text": "Run `deno publish --dry-run --no-check` and expect `jsr publish --dry-run`.",
+            "refs": [
+              "h66"
+            ]
+          },
+          {
+            "text": "Set `FAKE_JSR_EXIT_CODE` to 3 and confirm Deno exits with 3.",
+            "refs": [
+              "h66"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "To test, point `JSR_BIN_PATH` at a script that prints arguments.",
+            "refs": [
+              "h66",
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The script skips the download step: the SHA-256 check and the cache in DENO_DIR. It also skips the user-visible changes: `deno publish` now parses `--cert` and forwards it as `DENO_CERT`, the output ordering shifts, and the `deno pack` npm tarball layout changes.",
+    "accuracy": 5,
+    "accuracyWhy": "Each statement matches the hunks: the flag forwarding, `JSR_TOKEN`, the early return in `type_check_packages`, the `check_public_api` flag, the `JSR_BIN_PATH` override and cached fallback, the version range, and the fake-binary tests. The description-versus-script mismatch on the install location is real.",
+    "clarity": 4,
+    "clarityWhy": "The flow is clear and the first places to look are well chosen. The gap is the download and checksum mechanism and the visible behaviour changes (`--cert`, output order, tarball layout), which a reviewer would not hear about."
+  }
+}
