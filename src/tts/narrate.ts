@@ -1,5 +1,5 @@
+import type { Story } from "../render/story.ts";
 import type { Timeline } from "../render/timeline.ts";
-import type { Script } from "../script/schema.ts";
 import type { Speech } from "./kokoro.ts";
 import { speakable } from "./speakable.ts";
 
@@ -30,7 +30,7 @@ export function trimSilence(samples: Float32Array, rate: number): Float32Array {
 }
 
 /** Speaks every narration sentence of the script. */
-export async function narrate(script: Script, speaker: Speaker): Promise<Narration> {
+export async function narrate(script: Story, speaker: Speaker): Promise<Narration> {
   let sampleRate = 0;
   const clips: Float32Array[][] = [];
   for (const scene of script.scenes) {

@@ -1,6 +1,7 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
 import type { PromptContext } from "../../context/format.ts";
 import type { PullRequestContext } from "../../context/types.ts";
+import type { PreviewShots } from "../../preview/capture.ts";
 import type { Palette } from "../theme.ts";
 import type { TimedScene } from "../timeline.ts";
 
@@ -9,6 +10,7 @@ export interface SceneInput {
   ctx: PullRequestContext;
   shown: PromptContext;
   palette: Palette;
+  preview?: PreviewShots | undefined;
 }
 
 /** Draws one moment of a scene, `t` seconds after it starts, on top of the frame. */

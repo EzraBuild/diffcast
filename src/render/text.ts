@@ -40,6 +40,8 @@ export const plainText = (s: string) =>
 export function phrase(s: string): string {
   const text = plainText(s);
   if (!text) return "";
+  // An address is not a sentence.
+  if (/^\/\S*$/.test(text)) return text;
   const first = text.split(" ")[0] ?? "";
   const word = /^[a-z][a-z'-]*[,:]?$/.test(first);
   const cased = word ? text[0]?.toUpperCase() + text.slice(1) : text;

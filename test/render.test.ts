@@ -34,6 +34,7 @@ describe("text", () => {
     expect(phrase("checkLogin runs first")).toBe("checkLogin runs first.");
     expect(phrase("tea.go and others")).toBe("tea.go and others.");
     expect(phrase("Done!")).toBe("Done!");
+    expect(phrase("/pricing")).toBe("/pricing");
     expect(phrase("")).toBe("");
   });
 

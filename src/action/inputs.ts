@@ -10,6 +10,8 @@ export interface Inputs {
   googleApiKey: string;
   voice: string;
   theme: Theme;
+  /** Show the changed page when the PR has a preview deployment. */
+  preview: boolean;
   storage: Storage;
   uploadToken: string;
   label: string;
@@ -62,6 +64,7 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
     googleApiKey,
     voice: get("VOICE") || "af_heart",
     theme,
+    preview: bool(env.DIFFCAST_PREVIEW, true),
     storage,
     uploadToken: get("UPLOAD_TOKEN"),
     label: get("LABEL") || "diffcast",

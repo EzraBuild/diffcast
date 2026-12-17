@@ -1,5 +1,5 @@
-import type { Scene, Script } from "../script/schema.ts";
 import { countWords } from "../script/validate.ts";
+import type { Story, StoryScene } from "./story.ts";
 
 export interface Caption {
   text: string;
@@ -9,7 +9,7 @@ export interface Caption {
 }
 
 export interface TimedScene {
-  scene: Scene;
+  scene: StoryScene;
   /** Seconds from the start of the video. */
   start: number;
   duration: number;
@@ -35,7 +35,7 @@ const readingTime = (items: Array<{ text: string }>) =>
   items.length ? 1 + items.reduce((n, i) => n + countWords(i.text), 0) / READ_WORDS_PER_SECOND : 0;
 
 /** Lays scenes end to end from the spoken length of every sentence, in seconds. */
-export function buildTimeline(script: Script, spoken: number[][]): Timeline {
+export function buildTimeline(script: Story, spoken: number[][]): Timeline {
   let start = 0;
   const scenes = script.scenes.map((scene, i): TimedScene => {
     let t = LEAD;
@@ -57,7 +57,7 @@ export function buildTimeline(script: Script, spoken: number[][]): Timeline {
 const WORDS_PER_SECOND = 2.6;
 
 /** Estimated timing, for stills and for silent videos when speech is unavailable. */
-export const estimateSpeech = (script: Script): number[][] =>
+export const estimateSpeech = (script: Story): number[][] =>
   script.scenes.map((s) =>
     s.narration.map((n) => Math.max(1.2, countWords(n.text) / WORDS_PER_SECOND)),
   );

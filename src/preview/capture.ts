@@ -1,0 +1,78 @@
+import type { Octokit } from "@octokit/rest";
+import type { PullRequestContext } from "../context/types.ts";
+import { Browser, type Shot } from "./browser.ts";
+import { visibleChange } from "./compare.ts";
+import { changedRoute, findPreview } from "./find.ts";
+
+export interface PreviewShots {
+  route: string;
+  after: Buffer;
+  before?: Buffer;
+}
+
+/** Less than this share of the page is noise. One added word is about 0.0003. */
+const MIN_CHANGE = 0.0001;
+const SIZE = { width: 1440, height: 1000, maxHeight: 2600 };
+
+/** A reason this shot must not be used, if any. */
+export function rejectShot(shot: Pick<Shot, "url" | "status" | "title">, asked: string) {
+  const { hostname } = new URL(asked);
+  if (shot.status >= 400) return `it answered HTTP ${shot.status}`;
+  // Protected previews send visitors to a login page on another site.
+  if (new URL(shot.url).hostname !== hostname) return "it redirects to another site (a login?)";
+  if (/^(log ?in|sign ?in|authentication required)\b/i.test(shot.title)) return "it asks to log in";
+  return undefined;
+}
+
+/**
+ * Screenshots the changed page on the PR's preview deployment, and on the live site to
+ * compare. Returns undefined when there is nothing to show; `log` says why. Never throws:
+ * this scene is a bonus.
+ */
+export async function capturePreview(
+  octokit: Octokit,
+  ctx: PullRequestContext,
+  log: (line: string) => void,
+): Promise<PreviewShots | undefined> {
+  const route = changedRoute(ctx.files);
+  if (!route) return undefined;
+  let browser: Browser | undefined;
+  try {
+    const [owner = "", repo = ""] = ctx.repo.split("/");
+    const urls = await findPreview(octokit, owner, repo, ctx.headSha);
+    if (!urls) {
+      log("preview: no deployment found for this commit");
+      return undefined;
+    }
+    browser = await Browser.launch();
+    const chrome = browser;
+    const shoot = async (base: string) => {
+      const url = new URL(route, base).href;
+      const shot = await chrome.capture(url, SIZE);
+      const why = rejectShot(shot, url);
+      if (why) throw new Error(`${url} was skipped: ${why}`);
+      return shot.png;
+    };
+    const after = await shoot(urls.after);
+    let before: Buffer | undefined;
+    if (urls.before) {
+      // A page that is new in this PR is not on the live site, so a failure here is fine.
+      before = await shoot(urls.before).catch((err: Error) => {
+        log(`preview: no live page to compare: ${err.message}`);
+        return undefined;
+      });
+    }
+    if (before && (await visibleChange(before, after)) < MIN_CHANGE) {
+      log(`preview: ${route} looks the same on the live site, so it is not shown`);
+      return undefined;
+    }
+    return before ? { route, after, before } : { route, after };
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    const hint = status === 403 ? " Add deployments: read and statuses: read to show the UI." : "";
+    log(`preview: ${err instanceof Error ? err.message : String(err)}.${hint}`);
+    return undefined;
+  } finally {
+    await browser?.close();
+  }
+}

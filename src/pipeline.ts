@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import type { PromptContext } from "./context/format.ts";
 import type { PullRequestContext } from "./context/types.ts";
+import type { PreviewShots } from "./preview/capture.ts";
 import { encodeGif, FrameEncoder } from "./render/ffmpeg.ts";
 import { createFilm } from "./render/film.ts";
+import { withPreview } from "./render/story.ts";
 import { phrase } from "./render/text.ts";
 import { type ThemeName, VIDEO } from "./render/theme.ts";
 import { buildTimeline, estimateSpeech, type Timeline } from "./render/timeline.ts";
@@ -40,6 +42,8 @@ export interface VideoInput {
   outDir: string;
   voice?: string;
   theme?: ThemeName;
+  /** Screenshots for a before/after scene. */
+  preview?: PreviewShots | undefined;
   log?: (line: string) => void;
   /** Replaces Kokoro, for tests. */
   loadSpeaker?: () => Promise<Speaker>;
@@ -73,7 +77,8 @@ export function previewCuts(timeline: Timeline): Array<[number, number]> {
 
 /** Speaks the script, draws every frame, and writes the MP4 and its GIF preview. */
 export async function makeVideo(input: VideoInput): Promise<VideoResult> {
-  const { ctx, shown, script, outDir, voice, theme, log = () => {} } = input;
+  const { ctx, shown, outDir, voice, theme, preview, log = () => {} } = input;
+  const script = withPreview(input.script, preview);
   const load = input.loadSpeaker ?? (() => Kokoro.load(voice));
   const timings: Record<string, number> = {};
   const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
@@ -106,7 +111,7 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
 
   const videoPath = join(outDir, "diffcast.mp4");
   await timed("render", async () => {
-    const film = await createFilm({ timeline, ctx, shown, theme });
+    const film = await createFilm({ timeline, ctx, shown, theme, preview });
     const canvas = createCanvas(VIDEO.width, VIDEO.height);
     const c = canvas.getContext("2d");
     const chapterFile = join(outDir, "chapters.txt");

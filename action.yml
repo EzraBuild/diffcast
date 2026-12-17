@@ -27,6 +27,9 @@ inputs:
   theme:
     description: dark or light.
     default: dark
+  preview:
+    description: Show the changed page next to the live site when the PR has a Vercel or Netlify preview. Needs deployments read and statuses read.
+    default: "true"
   storage:
     description: Where the GIF and MP4 go. "ref" (hidden git ref, needs contents write) or "artifact" (workflow artifact only, no GIF in the comment).
     default: ref
@@ -94,6 +97,7 @@ runs:
         DIFFCAST_MODEL: ${{ inputs.model }}
         DIFFCAST_VOICE: ${{ inputs.voice }}
         DIFFCAST_THEME: ${{ inputs.theme }}
+        DIFFCAST_PREVIEW: ${{ inputs.preview }}
         DIFFCAST_STORAGE: ${{ inputs.storage }}
         DIFFCAST_UPLOAD_TOKEN: ${{ inputs.upload-token }}
         DIFFCAST_LABEL: ${{ inputs.label }}
