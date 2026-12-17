@@ -41,6 +41,18 @@ describe("speakable", () => {
     );
   });
 
+  it("keeps the space before a name that starts with a dot", () => {
+    expect(speakable("It reads optional and `.json` forms .")).toBe(
+      "It reads optional and .json forms.",
+    );
+  });
+
+  it("says words the voice gets wrong in full", () => {
+    expect(speakable("A regex in `RegexRouter` and `stderr_error`.")).toBe(
+      "A regular expression in RegexRouter and standard error_error.",
+    );
+  });
+
   it("says sizes, arrows and output streams", () => {
     expect(speakable("On 3.11+ it took 493 MiB -> less, written to stderr.")).toBe(
       "On 3.11 and up it took 493 megabytes to less, written to standard error.",

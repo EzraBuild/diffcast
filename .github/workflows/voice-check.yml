@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [rules, raw]
+        # "raw" is only a comparison, so it runs by hand.
+        mode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["rules","raw"]' || '["rules"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
