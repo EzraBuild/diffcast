@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-24. **v1 is built and reviewed, and the repository is public.** It has not run with a real API key yet.
+Updated 2026-12-24. **Version 1.0.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
 
 ## Review round (merged)
 
@@ -18,19 +18,17 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 | #42 | Usable scripts are never thrown away; fewer invented numbers and names get through            |
 | #44 | Correct line labels and function names; no text collisions or diagram overlaps                |
 
-GitHub Actions had stopped starting jobs on this account ("recent account payments have failed or your spending limit needs to be increased"). Making the repository public fixed it, because standard runners are free for public repositories. Private repositories on the account, such as `diffcast-demo`, may still be blocked.
-
 ## Definition of done
 
-|                                           | Target          | Result                                                                                      |
-| ----------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
-| Accuracy, 20 real PRs                     | at least 4 / 5  | **4.95** ([eval](eval/README.md))                                                           |
-| Clarity, 20 real PRs                      | at least 4 / 5  | **4.10**                                                                                    |
-| Trigger to comment, free runner           | under 5 minutes | **about 2:40**: 127 to 142 s measured, plus 20 to 50 s for the AI call                      |
-| Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                           |
-| GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). Not yet seen by eye in a signed-in browser |
-| Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                        |
-| Tests pass                                | yes             | 275 unit and end-to-end tests in CI                                                         |
+|                                           | Target          | Result                                                                                                 |
+| ----------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------ |
+| Accuracy, 20 real PRs                     | at least 4 / 5  | **4.95** ([eval](eval/README.md))                                                                      |
+| Clarity, 20 real PRs                      | at least 4 / 5  | **4.10**                                                                                               |
+| Trigger to comment, free runner           | under 5 minutes | **about 2:40** at most: 81 to 142 s measured (81 s on the 1.0.0 code), plus 20 to 50 s for the AI call |
+| Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                                      |
+| GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). Not yet seen by eye in a signed-in browser            |
+| Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                                   |
+| Tests pass                                | yes             | 275 unit and end-to-end tests in CI                                                                    |
 
 ## Not done
 
@@ -53,8 +51,7 @@ GitHub Actions had stopped starting jobs on this account ("recent account paymen
 
 ## What Ezra must do
 
-1. **Fix the payment on your GitHub account** (Settings → Billing and plans) if you want Actions in private repositories, such as `diffcast-demo`.
-2. **Pick the name.** `diffcast` is taken on npm by a dead tool with the same idea. Nothing needs npm, so keeping it is possible.
-3. **Add an API key**: a repository secret `ANTHROPIC_API_KEY` from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), or `GOOGLE_GENERATIVE_AI_API_KEY` from https://aistudio.google.com/apikey (free tier). Then label any PR `diffcast`. This is the last real test.
-4. **Watch and listen** to the videos on [demo PR #3](https://github.com/EzraBuild/diffcast-demo/pull/3). Is the voice good enough? Does the GIF show in the comment?
-5. **Decide about launching**: `docs/launch/README.md` has the steps.
+1. **Pick the name.** `diffcast` is taken on npm by a dead tool with the same idea. Nothing needs npm, so keeping it is possible.
+2. **Add an API key**: a repository secret `ANTHROPIC_API_KEY` from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), or `GOOGLE_GENERATIVE_AI_API_KEY` from https://aistudio.google.com/apikey (free tier). Then label any PR `diffcast`. This is the last real test.
+3. **Watch and listen** to the videos on [demo PR #3](https://github.com/EzraBuild/diffcast-demo/pull/3). Is the voice good enough? Does the GIF show in the comment?
+4. **Decide about launching**: `docs/launch/README.md` has the steps.
