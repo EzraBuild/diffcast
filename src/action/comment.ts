@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { markedFingerprint } from "../publish/body.ts";
 
 export const MARKER = "<!-- diffcast -->";
 const CONTENT_START = "<!-- diffcast:content -->";
@@ -128,6 +129,11 @@ export class StatusComment {
 
   get url(): string | undefined {
     return this.current?.url;
+  }
+
+  /** What the video already in the comment was made from (see fingerprint()), if any. */
+  get videoFingerprint(): string | undefined {
+    return markedFingerprint(this.content);
   }
 
   async status(status: string): Promise<void> {

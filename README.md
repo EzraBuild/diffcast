@@ -32,6 +32,7 @@ The voice model (326 MB) is downloaded when it isn't cached, which adds about 15
 | Event                                                                       | What happens                                  |
 | --------------------------------------------------------------------------- | --------------------------------------------- |
 | PR with the `diffcast` label is opened, pushed to, reopened or marked ready | Makes a video                                 |
+| A push that changes no code (a merge from main, a reworded commit)          | Keeps the video, and says so                  |
 | The `diffcast` label is added                                               | Makes a video                                 |
 | Someone with write access comments `/diffcast`                              | Makes a video, also for PRs from forks        |
 | PR from a fork (no comment)                                                 | Skipped: GitHub gives these runs no secrets   |
@@ -59,7 +60,7 @@ A failure never blocks merging unless you set `fail-on-error: true`.
 | `require-label`                          | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
 | `fail-on-error`                          | `false`                                | Fail the job when there is no video                                                          |
 
-Outputs: `status` (`done`, `skipped`, `text-only` or `failed`), `comment-url`, `video-path`, `gif-path`.
+Outputs: `status` (`done`, `reused`, `skipped`, `text-only` or `failed`), `comment-url`, `video-path`, `gif-path`.
 
 ### A paid voice
 

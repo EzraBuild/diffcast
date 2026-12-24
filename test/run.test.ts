@@ -56,7 +56,12 @@ function setup(
   const bodies: string[] = [];
   const save = (body: string) => {
     bodies.push(body);
-    const c = comments[0] ?? { id: 1, body, html_url: "https://x/c/1" };
+    const c = comments[0] ?? {
+      id: 1,
+      body,
+      html_url: "https://x/c/1",
+      user: { login: "github-actions[bot]", type: "Bot" },
+    };
     c.body = body;
     comments[0] = c;
     return { data: c };
@@ -281,6 +286,36 @@ describe("run", () => {
     };
     await expect(run({ ...t.base, model, capture })).rejects.toThrow(/rejected the API key/);
     expect(signal?.aborted).toBe(true);
+  });
+
+  it("keeps the video when a push changes none of the code, unless asked", async () => {
+    const t = setup();
+    await run(t.base);
+    expect(t.last()).toMatch(/<!-- diffcast:fingerprint=[0-9a-f]+ -->/);
+    const render = vi.fn(async () => video());
+    const next = async (fresh?: boolean) => {
+      const comment = new StatusComment(t.base.octokit, "acme", "api", 42);
+      await comment.load();
+      return run({ ...t.base, comment, render, fresh });
+    };
+    expect(await next()).toMatchObject({ status: "reused" });
+    expect(render).not.toHaveBeenCalled();
+    expect(t.last()).toContain("No code changes since this video was made");
+    expect(t.last()).toContain("Open the video");
+    expect(await next(true)).toMatchObject({ status: "done" });
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes a new video when the code changed", async () => {
+    const files = [{ ...(CODE[0] as (typeof CODE)[number]) }];
+    const t = setup({ files });
+    await run(t.base);
+    files[0] = { ...(files[0] as (typeof CODE)[number]), patch: `${CODE[0]?.patch}\n+audit(ip);` };
+    const render = vi.fn(async () => video());
+    const comment = new StatusComment(t.base.octokit, "acme", "api", 42);
+    await comment.load();
+    expect(await run({ ...t.base, comment, render })).toMatchObject({ status: "done" });
+    expect(render).toHaveBeenCalledTimes(1);
   });
 
   it("passes on a model failure, so the caller can explain it", async () => {

@@ -99,6 +99,7 @@ async function main(): Promise<void> {
       outDir: join(process.env.RUNNER_TEMP ?? "out", "diffcast"),
       runUrl: runUrl(),
       runId: process.env.GITHUB_RUN_ID,
+      fresh: trigger.fresh,
       log: core.info,
       warn: core.warning,
     });

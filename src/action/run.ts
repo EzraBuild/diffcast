@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Octokit } from "@octokit/rest";
+import { fingerprint } from "../context/fingerprint.ts";
 import { formatContext, type PromptContext } from "../context/format.ts";
 import { gatherContext } from "../context/github.ts";
 import type { PullRequestContext } from "../context/types.ts";
@@ -35,11 +36,13 @@ export interface RunInput {
   render?: (input: VideoInput) => Promise<VideoResult>;
   /** For tests. By default the inputs' voices, the first loading at once. */
   voices?: VoiceLoader[];
+  /** Make a new video even when the code is unchanged (someone asked for one). */
+  fresh?: boolean | undefined;
   capture?: typeof capturePreview;
 }
 
 export interface Outcome {
-  status: "done" | "text-only" | "failed";
+  status: "done" | "text-only" | "failed" | "reused";
   video?: VideoResult;
   error?: string;
 }
@@ -122,6 +125,18 @@ export async function run(r: RunInput): Promise<Outcome> {
   }
 
   const sha = `\`${ctx.headSha.slice(0, 7)}\``;
+  // Nothing the video talks about changed (a merge from main, a reworded commit, a re-run):
+  // keep it, and save the AI call and the runner time.
+  const { voice, elevenlabsVoice, theme, provider, model, scriptFile } = inputs;
+  const settings = [VERSION, voice, elevenlabsVoice, theme, provider, model, scriptFile].join("|");
+  const print = fingerprint(ctx, settings);
+  if (!r.fresh && comment.videoFingerprint === print) {
+    r.log(`The code is unchanged since the video was made (fingerprint ${print}); keeping it.`);
+    await comment.status(
+      `No code changes since this video was made, so it still applies to ${sha}. Comment \`${inputs.command}\` to make a new one.`,
+    );
+    return { status: "reused" };
+  }
   await comment.status(`Writing the script for ${sha}.`);
   // Neither needs the script, so both run while the AI writes it.
   const capture = r.capture ?? capturePreview;
@@ -182,6 +197,7 @@ export async function run(r: RunInput): Promise<Outcome> {
       version: VERSION,
       command: inputs.command,
       notes,
+      fingerprint: print,
     }),
   );
   return { status: "done", video };
