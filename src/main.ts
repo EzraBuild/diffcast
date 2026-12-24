@@ -1,15 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as core from "@actions/core";
+import { retry } from "@octokit/plugin-retry";
 import { Octokit } from "@octokit/rest";
 import { StatusComment } from "./action/comment.ts";
 import { resolveTrigger } from "./action/event.ts";
 import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
 import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
+import { onStop } from "./action/stop.ts";
 import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
+
+/** Retries GitHub's passing 5xx errors, so one hiccup doesn't end the run. */
+const GitHub = Octokit.plugin(retry);
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -60,7 +65,7 @@ async function main(): Promise<void> {
   core.info(`Diffcast ${VERSION}: ${eventName} -> ${trigger.kind} (${trigger.reason})`);
   if (trigger.kind === "skip") return skip(trigger.reason, trigger.explain);
 
-  const octokit = new Octokit({ auth: inputs.githubToken, userAgent: `diffcast/${VERSION}` });
+  const octokit = new GitHub({ auth: inputs.githubToken, userAgent: `diffcast/${VERSION}` });
   if (trigger.requestedBy && !(await canWrite(octokit, owner, repo, trigger.requestedBy)))
     return skip(`${trigger.requestedBy} does not have write access`);
 
@@ -72,6 +77,7 @@ async function main(): Promise<void> {
     inputs.uploadToken,
   ];
   const comment = new StatusComment(octokit, owner, repo, trigger.pr, secrets.filter(Boolean));
+  onStop(comment, () => comment.loaded);
   try {
     await comment.load();
     const keyProblem = missingKey(inputs);
@@ -106,4 +112,5 @@ async function main(): Promise<void> {
 }
 
 // Anything thrown here happened before there was a PR to comment on (bad inputs, no event).
-main().catch((err: unknown) => core.setFailed(message(err)));
+// Awaited, so a run that can never finish exits with code 13 instead of passing quietly.
+await main().catch((err: unknown) => core.setFailed(message(err)));

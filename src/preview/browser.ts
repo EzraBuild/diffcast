@@ -24,6 +24,9 @@ export interface Shot {
   status: number;
 }
 
+/** No DevTools call takes this long unless the page is stuck. */
+const CALL_TIMEOUT_MS = 20_000;
+
 type Reply = {
   id?: number;
   method?: string;
@@ -42,12 +45,14 @@ export class Browser {
     { ok: (v: unknown) => void; no: (e: Error) => void }
   >();
   private readonly listeners = new Set<(m: Reply) => void>();
+  private readonly callTimeout: number;
   private seq = 0;
 
-  private constructor(proc: ChildProcess, profile: string, ws: WebSocket) {
+  private constructor(proc: ChildProcess, profile: string, ws: WebSocket, callTimeout: number) {
     this.proc = proc;
     this.profile = profile;
     this.ws = ws;
+    this.callTimeout = callTimeout;
     ws.addEventListener("message", (e) => {
       const m = JSON.parse(String(e.data)) as Reply;
       const w = m.id === undefined ? undefined : this.waiting.get(m.id);
@@ -63,7 +68,7 @@ export class Browser {
     });
   }
 
-  static async launch(): Promise<Browser> {
+  static async launch(o: { callTimeoutMs?: number } = {}): Promise<Browser> {
     const path = chromePath();
     if (!path) throw new Error("Chrome was not found. Set DIFFCAST_CHROME.");
     const profile = await mkdtemp(join(tmpdir(), "diffcast-chrome-"));
@@ -94,7 +99,7 @@ export class Browser {
             ws.addEventListener("open", () => ok());
             ws.addEventListener("error", () => no(new Error("Could not connect to Chrome")));
           });
-          return new Browser(proc, profile, ws);
+          return new Browser(proc, profile, ws, o.callTimeoutMs ?? CALL_TIMEOUT_MS);
         }
       }
       await sleep(100);
@@ -104,9 +109,23 @@ export class Browser {
   }
 
   private send<T>(method: string, params: object = {}): Promise<T> {
+    // A message on a closed socket is dropped without an error, and would wait forever.
+    if (this.ws.readyState !== WebSocket.OPEN)
+      return Promise.reject(new Error("Chrome closed the connection"));
     const id = ++this.seq;
     return new Promise<T>((ok, no) => {
-      this.waiting.set(id, { ok: ok as (v: unknown) => void, no });
+      // A page stuck in a loop never answers Runtime.evaluate.
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        no(new Error(`Chrome did not answer ${method} within ${this.callTimeout / 1000} seconds`));
+      }, this.callTimeout);
+      const done =
+        <A>(f: (a: A) => void) =>
+        (a: A) => {
+          clearTimeout(timer);
+          f(a);
+        };
+      this.waiting.set(id, { ok: done(ok as (v: unknown) => void), no: done(no) });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }

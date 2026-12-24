@@ -8,16 +8,20 @@ on:
   issue_comment:
     types: [created]
 
-# A new push cancels the video still being made for the old one. Events that won't make
-# a video (other labels, other comments, people outside the repo) get their own group, so
-# they never cancel one.
+# Runs that make a video share one group per PR, so a new push cancels the video still
+# being made for the old one. Every other event (unlabelled PRs, forks, other labels, other
+# comments, people outside the repo) gets a group of its own, so it can never cancel one.
 concurrency:
   group: >-
-    ${{ (github.event_name == 'issue_comment' && !(startsWith(github.event.comment.body, '/diffcast')
+    ${{ (github.event_name == 'pull_request'
+    && github.event.pull_request.head.repo.full_name == github.repository
+    && (github.event.action == 'labeled' && github.event.label.name == 'diffcast'
+    || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'diffcast'))
+    || github.event_name == 'issue_comment' && github.event.issue.pull_request
+    && (github.event.comment.body == '/diffcast' || startsWith(github.event.comment.body, '/diffcast '))
     && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
-    || github.event.action == 'labeled' && github.event.label.name != 'diffcast')
-    && format('diffcast-skip-{0}', github.run_id)
-    || format('diffcast-{0}', github.event.pull_request.number || github.event.issue.number) }}
+    && format('diffcast-{0}', github.event.pull_request.number || github.event.issue.number)
+    || format('diffcast-skip-{0}', github.run_id) }}
   cancel-in-progress: true
 
 permissions:
