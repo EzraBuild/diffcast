@@ -1,11 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import { ffmetadata, makeVideo, previewCuts, type VideoResult } from "../src/pipeline.ts";
-import { encodeGif, FrameEncoder, ffmpegPath, runFfmpeg } from "../src/render/ffmpeg.ts";
+import {
+  encodeGif,
+  FrameEncoder,
+  ffmpegPath,
+  muxSegments,
+  runFfmpeg,
+} from "../src/render/ffmpeg.ts";
 import { buildTimeline, estimateSpeech } from "../src/render/timeline.ts";
 import type { Script } from "../src/script/schema.ts";
 import type { Speaker } from "../src/tts/narrate.ts";
@@ -128,6 +134,27 @@ describe("ffmetadata", () => {
     expect(text).toContain(String.raw`title=a\=b\; \#1`);
     expect(text).toContain("END=2000");
   });
+});
+
+describe("muxSegments", () => {
+  it("joins pieces given by relative paths, as a run in the workspace gives them", async () => {
+    const rel = join("out", `test-mux-${process.pid}`);
+    await mkdir(rel, { recursive: true });
+    try {
+      const pieces = [join(rel, "a b.mp4"), join(rel, "it's.mp4")];
+      for (const outPath of pieces) {
+        const enc = new FrameEncoder({ width: 64, height: 64, fps: 30, outPath });
+        for (let i = 0; i < 15; i++) await enc.write(Buffer.alloc(64 * 64 * 4, 200));
+        await enc.finish();
+      }
+      const outPath = join(rel, "joined.mp4");
+      await muxSegments({ segments: pieces, outPath });
+      const [, s = "0"] = /Duration: 00:00:([\d.]+)/.exec(probe(outPath)) ?? [];
+      expect(Number(s)).toBeCloseTo(1, 1);
+    } finally {
+      await rm(rel, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe("FFmpeg errors", () => {

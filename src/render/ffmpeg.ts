@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 
 /** Path to FFmpeg: $DIFFCAST_FFMPEG, else the ffmpeg-static binary. */
 export function ffmpegPath(): string {
@@ -131,7 +132,8 @@ export interface MuxOptions {
  */
 export async function muxSegments(o: MuxOptions): Promise<void> {
   const list = `${o.outPath}.segments.txt`;
-  const quote = (path: string) => `'${path.replaceAll("'", "'\\''")}'`;
+  // Absolute: FFmpeg reads relative paths in the list from the list's own folder.
+  const quote = (path: string) => `'${resolve(path).replaceAll("'", "'\\''")}'`;
   await writeFile(list, `${o.segments.map((s) => `file ${quote(s)}`).join("\n")}\n`);
   const args = ["-f", "concat", "-safe", "0", "-i", list];
   let inputs = 1;
