@@ -9,6 +9,9 @@ export interface Inputs {
   anthropicApiKey: string;
   googleApiKey: string;
   voice: string;
+  /** With a voice ID, ElevenLabs reads the narration instead of Kokoro. */
+  elevenlabsApiKey: string;
+  elevenlabsVoice: string;
   theme: Theme;
   /** Show the changed page when the PR has a preview deployment. */
   preview: boolean;
@@ -63,6 +66,8 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
     anthropicApiKey,
     googleApiKey,
     voice: get("VOICE") || "af_heart",
+    elevenlabsApiKey: get("ELEVENLABS_API_KEY") || (env.ELEVENLABS_API_KEY ?? "").trim(),
+    elevenlabsVoice: get("ELEVENLABS_VOICE"),
     theme,
     preview: bool(env.DIFFCAST_PREVIEW, true),
     storage,

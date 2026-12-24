@@ -44,7 +44,8 @@ async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promi
 
 async function main(): Promise<void> {
   const inputs = readInputs();
-  for (const s of [inputs.anthropicApiKey, inputs.googleApiKey, inputs.uploadToken])
+  const { anthropicApiKey, googleApiKey, elevenlabsApiKey, uploadToken } = inputs;
+  for (const s of [anthropicApiKey, googleApiKey, elevenlabsApiKey, uploadToken])
     if (s) core.setSecret(s);
   const eventName = process.env.GITHUB_EVENT_NAME ?? "";
   const eventPath = process.env.GITHUB_EVENT_PATH;

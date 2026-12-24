@@ -6,7 +6,7 @@ Diffcast reads a pull request and makes a narrated video: what changed, why, how
 
 ![A code scene from a Diffcast video](docs/screenshots/scene-3-code.png)
 
-- **Runs in your CI.** Your code goes to the AI provider you choose, with your key, and nowhere else. There is no Diffcast server.
+- **Runs in your CI.** Your code goes to the AI provider you choose, with your key, and nowhere else. There is no Diffcast server. (A paid voice is optional, and gets only the narration text.)
 - **Checked against the diff.** Every sentence must point to a hunk, the PR text, the linked issue or CI. Names and numbers that aren't in the PR are rejected, and whatever can't be supported is cut. Risks show the file and line they come from.
 - **Measured.** On 20 real pull requests from projects like Django, Rails, React and Redis, a second AI model audited every statement against the full diff: accuracy 4.95 and clarity 4.1 out of 5, with 99.6% of 499 statements fully supported and none wrong. [How we tested](docs/eval/README.md).
 - **Free voice.** Narration runs locally on the runner with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). Captions are burned in.
@@ -40,22 +40,37 @@ A failure never blocks merging unless you set `fail-on-error: true`.
 
 ## Inputs
 
-| Input               | Default                                |                                                                                              |
-| ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `anthropic-api-key` |                                        | Claude, the default provider                                                                 |
-| `google-api-key`    |                                        | Gemini                                                                                       |
-| `provider`          | whichever key is set                   | `anthropic` or `google`                                                                      |
-| `model`             | `claude-opus-5-5` / `gemini-3.8-flash` | Any model id of that provider                                                                |
-| `voice`             | `af_heart`                             | Any [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) in English |
-| `theme`             | `dark`                                 | `dark` or `light`                                                                            |
-| `preview`           | `true`                                 | Show the changed page next to the live site, if the PR has a Vercel or Netlify preview       |
-| `storage`           | `ref`                                  | `ref` (GIF in the comment) or `artifact` (link to the workflow run)                          |
-| `upload-token`      |                                        | A user token, to show an inline player. See below                                            |
-| `label`, `command`  | `diffcast`, `/diffcast`                | What starts a video                                                                          |
-| `require-label`     | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
-| `fail-on-error`     | `false`                                | Fail the job when there is no video                                                          |
+| Input                                    | Default                                |                                                                                              |
+| ---------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `anthropic-api-key`                      |                                        | Claude, the default provider                                                                 |
+| `google-api-key`                         |                                        | Gemini                                                                                       |
+| `provider`                               | whichever key is set                   | `anthropic` or `google`                                                                      |
+| `model`                                  | `claude-opus-5-5` / `gemini-3.8-flash` | Any model id of that provider                                                                |
+| `voice`                                  | `af_heart`                             | Any [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) in English |
+| `elevenlabs-api-key`, `elevenlabs-voice` |                                        | A paid voice instead of Kokoro. See below                                                    |
+| `theme`                                  | `dark`                                 | `dark` or `light`                                                                            |
+| `preview`                                | `true`                                 | Show the changed page next to the live site, if the PR has a Vercel or Netlify preview       |
+| `storage`                                | `ref`                                  | `ref` (GIF in the comment) or `artifact` (link to the workflow run)                          |
+| `upload-token`                           |                                        | A user token, to show an inline player. See below                                            |
+| `label`, `command`                       | `diffcast`, `/diffcast`                | What starts a video                                                                          |
+| `require-label`                          | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
+| `fail-on-error`                          | `false`                                | Fail the job when there is no video                                                          |
 
 Outputs: `status` (`done`, `skipped`, `text-only` or `failed`), `comment-url`, `video-path`, `gif-path`.
+
+### A paid voice
+
+Kokoro is free and runs on the runner. For a more natural voice, use your own [ElevenLabs](https://elevenlabs.io/app/api/api-keys) account:
+
+```yaml
+elevenlabs-api-key: ${{ secrets.ELEVENLABS_API_KEY }}
+elevenlabs-voice: your-voice-id
+```
+
+- **Pick the voice yourself** and copy its ID from [My Voices](https://elevenlabs.io/app/voice-lab). There is no default, because ElevenLabs retires its built-in voices on December 31, 2026. Voices from the Voice Library need a paid plan.
+- **It costs about $0.07 a video**: around 800 characters at $0.08 per 1,000.
+- **The narration text is sent to ElevenLabs.** It describes your change and names things in your code. The diff itself is not sent.
+- If ElevenLabs fails, the free voice reads the video and the comment says why.
 
 ## Permissions and storage
 
