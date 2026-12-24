@@ -18,6 +18,8 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "^24.19.5",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

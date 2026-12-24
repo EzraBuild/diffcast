@@ -58,6 +58,18 @@ describe("missingKey", () => {
     expect(missingKey(readInputs({ ...base, DIFFCAST_PROVIDER: "google" }))).toContain("GOOGLE_");
   });
 
+  it("asks for a key that was pasted wrongly, without quoting it", () => {
+    for (const key of ["sk-ant-abc\ndef", "sk-ant-abc def", "sk-ant-\u201dabc"]) {
+      const msg = missingKey(readInputs({ ...base, DIFFCAST_ANTHROPIC_API_KEY: key })) ?? "";
+      expect(msg).toContain("Copy it again");
+      expect(msg).not.toContain("abc");
+    }
+    const google = { ...base, DIFFCAST_PROVIDER: "google", DIFFCAST_GOOGLE_API_KEY: "AIza x" };
+    expect(missingKey(readInputs(google))).toContain("Google AI key");
+    const upload = { ...base, DIFFCAST_ANTHROPIC_API_KEY: "a", DIFFCAST_UPLOAD_TOKEN: "gho_a\nb" };
+    expect(missingKey(readInputs(upload))).toContain("upload-token");
+  });
+
   it("is satisfied by the right key, or by a script file", () => {
     expect(missingKey(readInputs({ ...base, DIFFCAST_ANTHROPIC_API_KEY: "a" }))).toBeUndefined();
     expect(missingKey(readInputs({ ...base, DIFFCAST_SCRIPT_FILE: "s.json" }))).toBeUndefined();

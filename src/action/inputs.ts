@@ -80,9 +80,20 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
   };
 }
 
-/** The key the chosen provider needs, or a message saying which secret to add. */
+/** A key with a space, line break or other unusual character was pasted wrongly. */
+const malformed = (key: string) => /[^\x21-\x7e]/.test(key);
+const repaste = (what: string) =>
+  `The ${what} contains a space, a line break or another character no key has. Copy it again and update the secret.`;
+
+/** The key the chosen provider needs, or a message saying which secret to add or fix. */
 export function missingKey(inputs: Inputs): string | undefined {
+  // Checked first: a malformed key can end up quoted in an error message.
+  if (malformed(inputs.uploadToken)) return repaste("`upload-token`");
   if (inputs.scriptFile || inputs.provider === "claude-cli") return undefined;
+  if (inputs.provider === "anthropic" && malformed(inputs.anthropicApiKey))
+    return repaste("Anthropic API key");
+  if (inputs.provider === "google" && malformed(inputs.googleApiKey))
+    return repaste("Google AI key");
   if (inputs.provider === "anthropic" && !inputs.anthropicApiKey)
     return "No Anthropic API key. Add an ANTHROPIC_API_KEY secret and pass it as `anthropic-api-key`, or use Gemini with `google-api-key` (it has a free tier, but Google may use free-tier content to improve its products).";
   if (inputs.provider === "google" && !inputs.googleApiKey)
