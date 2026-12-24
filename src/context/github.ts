@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import { fileKind, languageOf, skipReason } from "./classify.ts";
+import { fileKind, holdsSecret, languageOf, skipReason } from "./classify.ts";
 import { parsePatch, splitHunk } from "./diff.ts";
 import { classifyShape, scoreHunk } from "./rank.ts";
 import type { FileChange, FileStatus, Hunk, PullRequestContext } from "./types.ts";
@@ -10,7 +10,8 @@ const MAX_COMMITS = 50;
 const AROUND_HUNKS = 5;
 const AROUND_ROWS = 12;
 
-const CLOSES = String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+`;
+// One way to match each kind of gap, so a long run of spaces can't make it slow.
+const CLOSES = String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:\s*|\s+)`;
 const ISSUE_REF = new RegExp(
   `${CLOSES}(?:https?://github\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)|(?:([\\w.-]+)/([\\w.-]+))?#(\\d+))`,
   "i",
@@ -25,7 +26,7 @@ export interface IssueRef {
 /** The issue a PR says it closes: `#12`, `owner/repo#12` or a full issue URL. */
 export function linkedIssue(body: string, owner: string, repo: string): IssueRef | undefined {
   // The PR template's own examples sit in HTML comments; they are not real links.
-  const m = ISSUE_REF.exec(body.replace(/<!--[\s\S]*?-->/g, ""));
+  const m = ISSUE_REF.exec(body.slice(0, 20_000).replace(/<!--[\s\S]*?-->/g, ""));
   if (!m) return undefined;
   return {
     owner: m[1] ?? m[4] ?? owner,
@@ -50,6 +51,8 @@ export function addAround(hunk: Hunk, fileText: string, rows = AROUND_ROWS): voi
   const all = fileText.split(/\r?\n/);
   const before = all.slice(Math.max(0, first - 1 - rows), first - 1);
   const after = all.slice(last, last + rows);
+  // The diff was checked for secrets, but these rows were not.
+  if (holdsSecret([...before, ...after].join("\n"))) return;
   if (before.length || after.length) hunk.around = { before, after };
 }
 
@@ -87,7 +90,9 @@ export async function gatherContext(
       hunks: [],
     };
     if (f.previous_filename) change.previousPath = f.previous_filename;
-    const skip = skipReason(f.filename);
+    const skip =
+      skipReason(f.filename, f.previous_filename) ??
+      (f.patch && holdsSecret(f.patch) ? "sensitive" : undefined);
     if (skip) change.skipped = skip;
     else if (!f.patch) change.skipped = f.additions + f.deletions > 0 ? "too-large" : "no-patch";
     else {

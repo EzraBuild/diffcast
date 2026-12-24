@@ -30,13 +30,56 @@ const GENERATED =
 
 const VENDORED = /(^|\/)(vendor|node_modules|third_party|third-party|\.yarn|bower_components)\//i;
 
-const SENSITIVE_FILE =
-  /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.npmrc|\.pypirc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)|credentials(\.json)?|service-account[^/]*\.json)$|\.(pem|key|p12|pfx|keystore|jks)$/i;
+/** Examples and templates of secret files hold no secrets, and are worth showing. */
+const EXAMPLE = /[._-](example|sample|template|dist|defaults?)$/i;
 
-/** Why a file should be listed but not narrated, or undefined to keep it. */
-export function skipReason(path: string): SkipReason | undefined {
+const SENSITIVE_FILE = new RegExp(
+  [
+    // .env, .env.production, .env-local, prod.env, .envrc
+    String.raw`(^|/)([^/]*\.env|\.env[.-][^/]+|\.envrc)$`,
+    String.raw`(^|/)(\.npmrc|\.pypirc|\.netrc|\.pgpass|\.htpasswd|\.git-credentials|\.s3cfg|kubeconfig)$`,
+    String.raw`(^|/)\.docker/config\.json$`,
+    "(^|/)id_(rsa|dsa|ecdsa|ed25519)[^/]*$",
+    String.raw`(^|/)(credentials|secrets?)(\.(json|ya?ml|toml|ini|txt))?$`,
+    String.raw`(^|/)service-account[^/]*\.json$`,
+    String.raw`\.(pem|key|p8|p12|pfx|ppk|keystore|jks|tfvars|tfstate)$`,
+  ].join("|"),
+  "i",
+);
+
+/**
+ * Text that looks like a real secret: a private key, or a token in a well-known format. A
+ * file whose diff holds one is skipped whole, so it never reaches the model or the screen.
+ */
+const SECRET_TEXT = new RegExp(
+  [
+    "-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----",
+    String.raw`\b(AKIA|ASIA)[0-9A-Z]{16}\b`,
+    String.raw`\bgh[pousr]_[A-Za-z0-9]{36,}`,
+    String.raw`\bgithub_pat_[A-Za-z0-9_]{22,}`,
+    String.raw`\bxox[abposr]-[A-Za-z0-9-]{10,}`,
+    String.raw`\b[rs]k_live_[A-Za-z0-9]{16,}`,
+    String.raw`\bsk-ant-[A-Za-z0-9_-]{20,}`,
+    String.raw`\bsk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}`,
+    String.raw`\bAIza[0-9A-Za-z_-]{35}`,
+    String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  ].join("|"),
+);
+
+export const holdsSecret = (text: string) => SECRET_TEXT.test(text);
+
+const sensitivePath = (path: string) => {
+  const base = path.split("/").pop() ?? "";
+  return SENSITIVE_FILE.test(path) && !EXAMPLE.test(base);
+};
+
+/**
+ * Why a file should be listed but not narrated, or undefined to keep it. A renamed file is
+ * judged by its old name too: `.env` renamed to `.env.example` still shows the old values.
+ */
+export function skipReason(path: string, previousPath?: string): SkipReason | undefined {
   const base = path.split("/").pop()?.toLowerCase() ?? "";
-  if (SENSITIVE_FILE.test(path)) return "sensitive";
+  if (sensitivePath(path) || (previousPath && sensitivePath(previousPath))) return "sensitive";
   if (LOCKFILES.has(base) || base.endsWith(".lock")) return "lockfile";
   if (BINARY_EXT.test(path)) return "binary";
   if (VENDORED.test(path)) return "vendored";

@@ -69,16 +69,21 @@ export async function findPreview(
 
 /** Route of a page file in Next.js, Astro, SvelteKit or Nuxt, if it has a fixed address. */
 export function routeOf(path: string): string | undefined {
-  const app = /(?:^|\/)app\/(.*?)\/?page\.(?:tsx?|jsx?|mdx?)$/.exec(path);
+  // "page.tsx" must be the whole file name: "homepage.tsx" is a component.
+  const app = /(?:^|\/)app\/(?:(.*)\/)?page\.(?:tsx?|jsx?|mdx?)$/.exec(path);
   const pages = /(?:^|\/)(?:src\/)?pages\/(.+)\.(?:tsx?|jsx?|mdx?|vue|astro)$/.exec(path);
-  const kit = /(?:^|\/)src\/routes\/(.*?)\/?\+page\.svelte$/.exec(path);
-  const raw = app?.[1] ?? kit?.[1] ?? pages?.[1];
-  if (raw === undefined || /^(api|_)/.test(raw)) return undefined;
-  const parts = raw.split("/").filter((p) => p && !/^\(.*\)$/.test(p) && !p.startsWith("@"));
+  const kit = /(?:^|\/)src\/routes\/(?:(.*)\/)?\+page\.svelte$/.exec(path);
+  const found = app ?? kit ?? pages;
+  if (!found) return undefined;
+  const all = (found[1] ?? "").split("/").filter((p) => p !== "");
+  // API routes, and private folders and files such as _app or _components, are not pages.
+  if (all[0] === "api" || all.some((p) => p.startsWith("_"))) return undefined;
+  const parts = all.filter((p) => !/^\(.*\)$/.test(p) && !p.startsWith("@"));
   // "[id]" needs a real value, which a file name cannot give.
   if (parts.some((p) => p.includes("["))) return undefined;
   if (parts.at(-1) === "index") parts.pop();
-  return `/${parts.join("/")}`;
+  // Encoded, so no file name can turn the route into another host ("/\evil.example").
+  return `/${parts.map(encodeURIComponent).join("/")}`;
 }
 
 /**

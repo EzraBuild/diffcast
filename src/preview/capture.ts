@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Octokit } from "@octokit/rest";
 import type { PullRequestContext } from "../context/types.ts";
 import { Browser, type Shot } from "./browser.ts";
@@ -13,6 +14,8 @@ export interface PreviewShots {
 /** Less than this share of the page is noise. One added word is about 0.0003. */
 const MIN_CHANGE = 0.0001;
 const SIZE = { width: 1440, height: 1000, maxHeight: 2600 };
+/** The whole scene, both pages included. After this the video goes ahead without it. */
+const DEADLINE_MS = 90_000;
 
 /** A reason this shot must not be used, if any. */
 export function rejectShot(shot: Pick<Shot, "url" | "status" | "title">, asked: string) {
@@ -33,10 +36,35 @@ export async function capturePreview(
   octokit: Octokit,
   ctx: PullRequestContext,
   log: (line: string) => void,
+  deadline = DEADLINE_MS,
 ): Promise<PreviewShots | undefined> {
   const route = changedRoute(ctx.files);
   if (!route) return undefined;
-  let browser: Browser | undefined;
+  const opened: { browser?: Browser } = {};
+  const giveUp = new AbortController();
+  const late = sleep(deadline, undefined, { signal: giveUp.signal }).then(
+    () => {
+      log(`preview: gave up after ${deadline / 1000} seconds`);
+      return undefined;
+    },
+    () => undefined,
+  );
+  try {
+    return await Promise.race([shootBoth(octokit, ctx, route, log, opened), late]);
+  } finally {
+    giveUp.abort();
+    // Closing Chrome also ends any call still waiting on it.
+    await opened.browser?.close();
+  }
+}
+
+async function shootBoth(
+  octokit: Octokit,
+  ctx: PullRequestContext,
+  route: string,
+  log: (line: string) => void,
+  opened: { browser?: Browser },
+): Promise<PreviewShots | undefined> {
   try {
     const [owner = "", repo = ""] = ctx.repo.split("/");
     const urls = await findPreview(octokit, owner, repo, ctx.headSha);
@@ -44,10 +72,13 @@ export async function capturePreview(
       log("preview: no deployment found for this commit");
       return undefined;
     }
-    browser = await Browser.launch();
-    const chrome = browser;
+    const chrome = await Browser.launch();
+    opened.browser = chrome;
     const shoot = async (base: string) => {
       const url = new URL(route, base).href;
+      // The browser only ever opens the deployment it was given.
+      if (new URL(url).origin !== new URL(base).origin)
+        throw new Error(`${route} would leave ${base}, so it was not opened`);
       const shot = await chrome.capture(url, SIZE);
       const why = rejectShot(shot, url);
       if (why) throw new Error(`${url} was skipped: ${why}`);
@@ -72,7 +103,5 @@ export async function capturePreview(
     const hint = status === 403 ? " Add deployments: read and statuses: read to show the UI." : "";
     log(`preview: ${err instanceof Error ? err.message : String(err)}.${hint}`);
     return undefined;
-  } finally {
-    await browser?.close();
   }
 }

@@ -5,6 +5,10 @@ const TYPES: Record<string, string> = { ".mp4": "video/mp4", ".gif": "image/gif"
 /** GitHub's limit for video on free plans; paid plans allow 100 MB. */
 export const FREE_VIDEO_LIMIT = 10_000_000;
 
+/** Attachments go to github.com's own upload service, which GitHub Enterprise doesn't use. */
+export const canAttach = (server = process.env.GITHUB_SERVER_URL) =>
+  !server || server === "https://github.com";
+
 /**
  * Uploads a file as a comment attachment, which GitHub shows as an inline player. This is
  * the endpoint `gh pr comment --attach` uses. It only takes a person's token (OAuth or a

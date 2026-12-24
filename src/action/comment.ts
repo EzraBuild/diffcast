@@ -32,12 +32,35 @@ export interface PrComment {
   body: string;
 }
 
-/** Finds the one Diffcast comment on a PR (the first with the marker), if there is one. */
+interface Listed {
+  body?: string | undefined;
+  user?: { login: string; type?: string | undefined } | null | undefined;
+}
+
+/**
+ * A comment Diffcast wrote: it starts with the marker and comes from a bot (the Actions
+ * token) or from the token's own user. Anyone can type the marker, so the author counts.
+ */
+export const isOurs = (c: Listed, self?: string) =>
+  (c.body ?? "").startsWith(MARKER) &&
+  (c.user?.type === "Bot" || (self !== undefined && c.user?.login === self));
+
+/** The login behind the token, when it is a person's token. The Actions token has none. */
+export async function tokenLogin(octokit: Octokit): Promise<string | undefined> {
+  try {
+    return (await octokit.users.getAuthenticated()).data.login;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Finds the one Diffcast comment on a PR (the first one that is ours), if there is one. */
 export async function findComment(
   octokit: Octokit,
   owner: string,
   repo: string,
   pr: number,
+  self?: string,
 ): Promise<PrComment | undefined> {
   for await (const page of octokit.paginate.iterator(octokit.issues.listComments, {
     owner,
@@ -45,11 +68,28 @@ export async function findComment(
     issue_number: pr,
     per_page: 100,
   })) {
-    const hit = page.data.find((c) => c.body?.includes(MARKER));
+    const hit = page.data.find((c) => isOurs(c, self));
     if (hit) return { id: hit.id, url: hit.html_url, body: hit.body ?? "" };
   }
   return undefined;
 }
+
+/**
+ * Removes secrets from text about to be posted. Each line of a secret counts too, and its
+ * Markdown-escaped form, because a broken key can arrive split and escaped in an error.
+ */
+export function redact(text: string, secrets: string[]): string {
+  const pieces = secrets
+    .flatMap((s) => [s, ...s.split(/\s+/)])
+    .filter((p) => p.length >= 8)
+    .flatMap((p) => [p, p.replace(/([[\]|*_~\\])/g, "\\$1")])
+    .sort((a, b) => b.length - a.length);
+  let out = text;
+  for (const p of new Set(pieces)) out = out.replaceAll(p, "[secret removed]");
+  return out;
+}
+
+const statusOf = (err: unknown) => (err as { status?: number }).status;
 
 /** Keeps a single Diffcast comment per PR: edits it if it exists, otherwise creates it. */
 export class StatusComment {
@@ -57,20 +97,33 @@ export class StatusComment {
   private readonly owner: string;
   private readonly repo: string;
   private readonly pr: number;
+  private readonly secrets: string[];
   private current: PrComment | undefined;
   private content = "";
+  private loadedOk = false;
 
-  constructor(octokit: Octokit, owner: string, repo: string, pr: number) {
+  constructor(octokit: Octokit, owner: string, repo: string, pr: number, secrets: string[] = []) {
     this.octokit = octokit;
     this.owner = owner;
     this.repo = repo;
     this.pr = pr;
+    this.secrets = secrets;
   }
 
   /** Loads the existing comment so earlier content stays visible during a new run. */
   async load(): Promise<void> {
-    this.current = await findComment(this.octokit, this.owner, this.repo, this.pr);
+    const self = await tokenLogin(this.octokit);
+    this.current = await findComment(this.octokit, this.owner, this.repo, this.pr, self);
     if (this.current) this.content = existingContent(this.current.body);
+    this.loadedOk = true;
+  }
+
+  /**
+   * Whether the PR's comments were read. Until they are, writing could add a second
+   * Diffcast comment next to the real one.
+   */
+  get loaded(): boolean {
+    return this.loadedOk;
   }
 
   get url(): string | undefined {
@@ -87,16 +140,24 @@ export class StatusComment {
   }
 
   private async write(parts: CommentParts): Promise<void> {
-    const body = renderComment(parts);
+    const body = redact(renderComment(parts), this.secrets);
     if (this.current) {
-      const { data } = await this.octokit.issues.updateComment({
-        owner: this.owner,
-        repo: this.repo,
-        comment_id: this.current.id,
-        body,
-      });
-      this.current = { id: data.id, url: data.html_url, body };
-    } else {
+      try {
+        const { data } = await this.octokit.issues.updateComment({
+          owner: this.owner,
+          repo: this.repo,
+          comment_id: this.current.id,
+          body,
+        });
+        this.current = { id: data.id, url: data.html_url, body };
+        return;
+      } catch (err) {
+        // Someone deleted it during the run. Start a new one rather than give up.
+        if (statusOf(err) !== 404) throw err;
+        this.current = undefined;
+      }
+    }
+    {
       const { data } = await this.octokit.issues.createComment({
         owner: this.owner,
         repo: this.repo,
