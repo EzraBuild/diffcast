@@ -152,9 +152,14 @@ describe("code panel", () => {
       view.w,
       PALETTES.dark,
     );
-    // Same number of characters, but the Chinese ones are about twice as wide.
+    // Same number of characters, but not the same width. How wide depends on the fonts
+    // installed (Linux runners may have no Chinese font), so compare with what the
+    // machine measures rather than a fixed number.
     expect(cjk.length).toBe(ascii.length);
-    expect(panel.widths[1] ?? 0).toBeGreaterThan((panel.widths[0] ?? 0) + 100);
+    ctx2d.font = '400 22px "Geist Mono"';
+    const gap = ctx2d.measureText(cjk).width - ctx2d.measureText(ascii).width;
+    expect(Math.abs(gap)).toBeGreaterThan(5);
+    expect((panel.widths[1] ?? 0) - (panel.widths[0] ?? 0)).toBeCloseTo(gap, 0);
   });
 
   it("makes room for line numbers of five digits or more", () => {
