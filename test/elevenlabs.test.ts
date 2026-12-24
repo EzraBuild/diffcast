@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ElevenLabs } from "../src/tts/elevenlabs.ts";
-import { voicesFor } from "../src/tts/voices.ts";
+import { voicesFor, warmFirst } from "../src/tts/voices.ts";
 
 const waits: number[] = [];
 vi.mock("node:timers/promises", () => ({
@@ -101,5 +101,26 @@ describe("voicesFor", () => {
     await expect(noVoice[0]?.()).rejects.toThrow("`elevenlabs-voice` is empty");
     const noKey = voicesFor({ ...inputs, elevenlabsVoice: "v" });
     await expect(noKey[0]?.()).rejects.toThrow("`elevenlabs-api-key` is empty");
+  });
+});
+
+describe("warmFirst", () => {
+  it("starts the first voice at once, and the others only when asked", async () => {
+    const calls: string[] = [];
+    const voice = (name: string) => async () => {
+      calls.push(name);
+      return { speak: async () => ({ samples: new Float32Array(1), sampleRate: 1 }) };
+    };
+    const voices = warmFirst([voice("paid"), voice("free")]);
+    expect(calls).toEqual(["paid"]);
+    await voices[0]?.();
+    expect(calls).toEqual(["paid"]);
+    await voices[1]?.();
+    expect(calls).toEqual(["paid", "free"]);
+  });
+
+  it("keeps a failure for when the voice is used", async () => {
+    const voices = warmFirst([() => Promise.reject(new Error("no model"))]);
+    await expect(voices[0]?.()).rejects.toThrow("no model");
   });
 });
