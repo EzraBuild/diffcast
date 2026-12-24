@@ -37,6 +37,8 @@ jobs:
       - name: Render the sample and check the budgets
         run: |
           node scripts/benchmark.ts out/bench
+      - name: Render with 1 to 4 threads
+        run: node scripts/render-sweep.ts out/sweep 4 | tee out/bench/sweep.json
       - name: Make the video of a real pull request
         run: node scripts/make.ts BurntSushi/ripgrep#3627 test/fixtures/scripts/ripgrep-3627.json --out out/bench/real
         env:
@@ -48,6 +50,7 @@ jobs:
             echo '### Render benchmark'
             echo '```json'
             cat out/bench/timings.json
+            cat out/bench/sweep.json 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

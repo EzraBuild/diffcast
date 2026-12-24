@@ -1,0 +1,70 @@
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import { Worker } from "node:worker_threads";
+import type { FilmInput } from "./film.ts";
+import type { SegmentJob } from "./render-worker.ts";
+
+/**
+ * Threads that draw frames: one per core but one, at most 6. Each also runs its own
+ * encoder. DIFFCAST_RENDER_THREADS overrides it.
+ */
+export function renderThreads(): number {
+  const set = Number(process.env.DIFFCAST_RENDER_THREADS);
+  if (Number.isInteger(set) && set > 0) return set;
+  return Math.max(1, Math.min(6, availableParallelism() - 1));
+}
+
+/** Splits frames 0..frames into at most n stretches of nearly equal length, none empty. */
+export function splitFrames(frames: number, n: number): Array<[number, number]> {
+  const count = Math.max(1, Math.min(n, frames));
+  const ranges: Array<[number, number]> = [];
+  for (let i = 0; i < count; i++)
+    ranges.push([Math.round((i * frames) / count), Math.round(((i + 1) * frames) / count)]);
+  return ranges.filter(([a, b]) => b > a);
+}
+
+/**
+ * Draws and encodes the video's frames in several threads at once, one stretch each, and
+ * returns the pieces in order. They join without re-encoding (see muxSegments). The film
+ * draws any moment on its own, so the split changes nothing in the picture.
+ */
+export async function renderSegments(
+  film: FilmInput,
+  frames: number,
+  dir: string,
+  threads = renderThreads(),
+): Promise<string[]> {
+  const ranges = splitFrames(frames, threads);
+  const paths = ranges.map((_, i) => join(dir, `segment-${i}.mp4`));
+  const workers: Worker[] = [];
+  const run = (job: SegmentJob) =>
+    new Promise<void>((resolve, reject) => {
+      const worker = new Worker(new URL("./render-worker.ts", import.meta.url), {
+        workerData: job,
+      });
+      workers.push(worker);
+      let answered = false;
+      worker.once("message", (m: { ok: boolean; error?: string }) => {
+        answered = true;
+        if (m.ok) resolve();
+        else reject(new Error(m.error ?? "A render thread failed"));
+      });
+      worker.once("error", (err) => {
+        answered = true;
+        reject(err);
+      });
+      worker.once("exit", (code) => {
+        if (!answered) reject(new Error(`A render thread stopped (exit ${code})`));
+      });
+    });
+  try {
+    await Promise.all(
+      ranges.map(([from, to], i) => run({ film, from, to, outPath: paths[i] ?? "" })),
+    );
+  } catch (err) {
+    // One failed: the others would only waste the runner's time.
+    await Promise.all(workers.map((w) => w.terminate()));
+    throw err;
+  }
+  return paths;
+}
