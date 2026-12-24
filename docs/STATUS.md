@@ -1,6 +1,18 @@
 # Status
 
-Updated 2026-12-24. **Version 1.0.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+Updated 2026-12-24. **Version 1.1.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+
+## Since 1.0.0
+
+| PR  | What                                                                  | Measured                                                                                                                       |
+| --- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| #56 | Frames drawn in 2 threads, and no extra 8 MB copy per frame           | Render 26% faster on a real video: 27.4 and 26.6 s before, 20.2 and 19.8 s after, old and new run in turn on one GitHub runner |
+| #56 | The voice library no longer hides errors                              | Its phonemizer turned any unhandled error into exit code 7 with no message; now Node reports the error                         |
+| #58 | The preview and the voice are prepared while the AI writes the script | Saves the voice load (up to 2.7 s) and the preview capture (10 to 40 s when a PR has one)                                      |
+| #60 | A push that changes no code keeps the video                           | No AI call (about $0.10 to $0.30) and no rendering for merges from main, reworded commits or re-runs                           |
+| #62 | Job summary on the run's page                                         | Result, comment link, and seconds per step                                                                                     |
+
+Speech (about 20 s) is now the longest step after the AI call. Its runtime already uses every core, and running it in two threads crashed, so it stays as it is.
 
 ## Site
 
