@@ -57,10 +57,12 @@ export async function renderSegments(
         if (!answered) reject(new Error(`A render thread stopped (exit ${code})`));
       });
     });
+  const jobs = ranges.map(([from, to], i) => run({ film, from, to, outPath: paths[i] ?? "" }));
+  // Every job is watched, so a second failure is never an unhandled rejection (the speech
+  // library's eSpeak code turns those into a hard exit).
+  for (const job of jobs) job.catch(() => {});
   try {
-    await Promise.all(
-      ranges.map(([from, to], i) => run({ film, from, to, outPath: paths[i] ?? "" })),
-    );
+    await Promise.all(jobs);
   } catch (err) {
     // One failed: the others would only waste the runner's time.
     await Promise.all(workers.map((w) => w.terminate()));
