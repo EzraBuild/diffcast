@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildTimeline, LEAD, PAUSE } from "../src/render/timeline.ts";
+import { dropNewHandlers } from "../src/tts/kokoro.ts";
 import { mixTrack, narrate, type Speaker, trimSilence } from "../src/tts/narrate.ts";
 import { sayCode, speakable } from "../src/tts/speakable.ts";
 import { writeWav } from "../src/tts/wav.ts";
@@ -132,5 +133,26 @@ describe("writeWav", () => {
     expect(b.readUInt32LE(24)).toBe(24_000);
     expect(b.readUInt32LE(40)).toBe(6);
     expect([b.readInt16LE(44), b.readInt16LE(46), b.readInt16LE(48)]).toEqual([0, 32767, -32768]);
+  });
+});
+
+describe("dropNewHandlers", () => {
+  it("removes process error handlers added since, and keeps the earlier ones", () => {
+    const mine = () => {};
+    process.on("unhandledRejection", mine);
+    const before = {
+      uncaughtException: process.listeners("uncaughtException"),
+      unhandledRejection: process.listeners("unhandledRejection"),
+    };
+    const rethrow = (e: unknown) => {
+      throw e;
+    };
+    process.on("unhandledRejection", rethrow);
+    process.on("uncaughtException", rethrow);
+    dropNewHandlers(before);
+    expect(process.listeners("unhandledRejection")).toContain(mine);
+    expect(process.listeners("unhandledRejection")).not.toContain(rethrow);
+    expect(process.listeners("uncaughtException")).not.toContain(rethrow);
+    process.off("unhandledRejection", mine);
   });
 });

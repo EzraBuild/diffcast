@@ -12,6 +12,7 @@ import {
   muxSegments,
   runFfmpeg,
 } from "../src/render/ffmpeg.ts";
+import { renderThreads, splitFrames } from "../src/render/parallel.ts";
 import { buildTimeline, estimateSpeech } from "../src/render/timeline.ts";
 import type { Script } from "../src/script/schema.ts";
 import type { Speaker } from "../src/tts/narrate.ts";
@@ -179,5 +180,29 @@ describe("FFmpeg errors", () => {
 
   it("refuses to make an empty GIF", () => {
     expect(() => encodeGif("a.mp4", "b.gif", [])).toThrow(/at least one cut/);
+  });
+});
+
+describe("splitFrames and renderThreads", () => {
+  it("splits frames into stretches that cover each frame once", () => {
+    expect(splitFrames(10, 3)).toEqual([
+      [0, 3],
+      [3, 7],
+      [7, 10],
+    ]);
+    expect(splitFrames(2, 4)).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+    const sizes = splitFrames(1613, 2).map(([a, b]) => b - a);
+    expect(sizes.reduce((x, y) => x + y)).toBe(1613);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+  });
+
+  it("follows DIFFCAST_RENDER_THREADS, and uses at most 2 by default", () => {
+    process.env.DIFFCAST_RENDER_THREADS = "5";
+    expect(renderThreads()).toBe(5);
+    delete process.env.DIFFCAST_RENDER_THREADS;
+    expect(renderThreads()).toBeLessThanOrEqual(2);
   });
 });

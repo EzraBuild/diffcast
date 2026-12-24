@@ -5,13 +5,16 @@ import type { FilmInput } from "./film.ts";
 import type { SegmentJob } from "./render-worker.ts";
 
 /**
- * Threads that draw frames: one per core but one, at most 6. Each also runs its own
- * encoder. DIFFCAST_RENDER_THREADS overrides it.
+ * Threads that draw frames, each with its own encoder: 2 when there are 3 cores or more.
+ * Measured with scripts/render-sweep.ts: on GitHub's 4-core runner 2 threads were fastest
+ * (16.4 s against 17.5 s for one, and no better with 3 or 4), and on a 12-core laptop more
+ * than 2 made each frame far slower, because the threads share the canvas's native code.
+ * DIFFCAST_RENDER_THREADS overrides it.
  */
 export function renderThreads(): number {
   const set = Number(process.env.DIFFCAST_RENDER_THREADS);
   if (Number.isInteger(set) && set > 0) return set;
-  return Math.max(1, Math.min(6, availableParallelism() - 1));
+  return availableParallelism() >= 3 ? 2 : 1;
 }
 
 /** Splits frames 0..frames into at most n stretches of nearly equal length, none empty. */
