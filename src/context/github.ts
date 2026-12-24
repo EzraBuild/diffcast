@@ -128,6 +128,7 @@ export async function gatherContext(
     isPrivate: pr.base.repo.private,
     commits: rawCommits.slice(-MAX_COMMITS).map((c) => c.commit.message.trim()),
     files,
+    changedFiles: pr.changed_files,
     additions: pr.additions,
     deletions: pr.deletions,
     shape: classifyShape(files),

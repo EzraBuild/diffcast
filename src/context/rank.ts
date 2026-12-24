@@ -80,7 +80,11 @@ export function classifyShape(files: FileChange[]): PrShape {
     if (files.every((f) => f.skipped === "binary")) return "binary-only";
     return "nothing-to-show";
   }
-  if (kept.every((f) => f.kind === "docs")) return "docs-only";
+  // Code GitHub sent without a diff (too large, or a rename) still changed.
+  const hiddenCode = files.some(
+    (f) => (f.skipped === "too-large" || f.skipped === "no-patch") && f.kind !== "docs",
+  );
+  if (kept.every((f) => f.kind === "docs") && !hiddenCode) return "docs-only";
   const lines = kept.reduce((n, f) => n + f.additions + f.deletions, 0);
   if (lines > HUGE_LINES || kept.length > HUGE_FILES) return "huge";
   return "normal";

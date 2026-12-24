@@ -137,6 +137,18 @@ describe("skipReason", () => {
     for (const p of ["src/builder.ts", "src/output/index.ts", "lib/distance.py"])
       expect(skipReason(p), p).toBeUndefined();
   });
+
+  it("keeps real code in folders called build or out, below the root", () => {
+    for (const p of [
+      "packages/next/src/build/webpack/plugins/next-trace-entrypoints-plugin.ts",
+      "src/go/build/build.go",
+      "cmd/build/main.go",
+      "lib/out/writer.rb",
+    ])
+      expect(skipReason(p), p).toBeUndefined();
+    for (const p of ["build/app.js", "out/index.html", "packages/ui/dist/index.js"])
+      expect(skipReason(p), p).toBe("generated");
+  });
 });
 
 describe("holdsSecret", () => {
@@ -170,6 +182,11 @@ describe("fileKind and languageOf", () => {
     expect(fileKind("README.md")).toBe("docs");
     expect(fileKind("doc/rg.1")).toBe("docs");
     expect(fileKind("tsconfig.json")).toBe("config");
+    expect(fileKind("requirements.txt")).toBe("config");
+    expect(fileKind("docker/requirements-dev.txt")).toBe("config");
+    expect(fileKind("constraints.txt")).toBe("config");
+    expect(fileKind("modules/core/CMakeLists.txt")).toBe("config");
+    expect(fileKind("NOTES.txt")).toBe("docs");
     expect(fileKind(".github/workflows/ci.yml")).toBe("ci");
     expect(fileKind("src/a.ts")).toBe("source");
   });
@@ -294,6 +311,14 @@ describe("classifyShape", () => {
     expect(classifyShape([skipped("lockfile"), skipped("binary")])).toBe("nothing-to-show");
     expect(classifyShape([skipped("too-large")])).toBe("nothing-to-show");
     expect(classifyShape([fileWith("README.md", body), skipped("lockfile")])).toBe("docs-only");
+    expect(classifyShape([fileWith("README.md", body), fileWith("requirements.txt", body)])).toBe(
+      "normal",
+    );
+    // A code file GitHub sent without a diff still changed.
+    const hidden = fileWith("src/big.ts", [], { skipped: "too-large", additions: 9000 });
+    expect(classifyShape([fileWith("README.md", body), hidden])).toBe("normal");
+    const image = fileWith("docs/shot.png", [], { skipped: "binary" });
+    expect(classifyShape([fileWith("docs/guide.md", body), image])).toBe("docs-only");
     expect(classifyShape([fileWith("src/a.ts", body), fileWith("README.md", body)])).toBe("normal");
     expect(classifyShape([fileWith("src/a.ts", body, { additions: 5000 })])).toBe("huge");
     expect(classifyShape(Array.from({ length: 41 }, () => fileWith("src/a.ts", body)))).toBe(
