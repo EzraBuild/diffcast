@@ -12,6 +12,7 @@ Drafts for the launch. None of them has been posted yet.
 ## Ready
 
 - `EzraBuild/diffcast` is public, and `v1` (1.0.0) is released.
+- The site is live at [ezrabuild.github.io/diffcast](https://ezrabuild.github.io/diffcast/), published from `site/` by the Site workflow. Link it from each post.
 - [`EzraBuild/diffcast-demo`](https://github.com/EzraBuild/diffcast-demo) is public and has the example workflow. Its PRs #3, #4 and #5 have videos; #6 shows the text note for a docs-only PR.
 
 ## Before launch

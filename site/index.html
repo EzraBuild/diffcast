@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Diffcast: every pull request gets a 60-second video walkthrough</title>
+    <meta
+      name="description"
+      content="A GitHub Action that reads a pull request and posts a narrated 60-second video: what changed, why, how it works, what's risky and how to test it. Runs in your own CI. Free and open source."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Diffcast: every pull request gets a 60-second video walkthrough" />
+    <meta
+      property="og:description"
+      content="A GitHub Action that posts a narrated video walkthrough on every pull request. Runs in your own CI. Free and open source."
+    />
+    <meta property="og:url" content="https://ezrabuild.github.io/diffcast/" />
+    <meta property="og:image" content="https://ezrabuild.github.io/diffcast/media/poster.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // Before the first paint, so the page never flashes the wrong theme.
+      try {
+        const saved = localStorage.getItem("theme");
+        const light = window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.dataset.theme = saved || (light ? "light" : "dark");
+      } catch {}
+    </script>
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="bar">
+      <div class="frame bar-inner">
+        <a class="brand" href="./" aria-label="Diffcast home">
+          <span class="mark" aria-hidden="true"></span>
+          <span>Diffcast</span>
+        </a>
+        <nav aria-label="Sections">
+          <ul class="nav">
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#accuracy">Accuracy</a></li>
+            <li><a href="#setup">Setup</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="https://github.com/EzraBuild/diffcast">GitHub</a></li>
+          </ul>
+        </nav>
+        <button class="theme" type="button" aria-label="Switch to light theme">
+          <span class="theme-dot" aria-hidden="true"></span>
+          <span class="theme-label">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="title">
+        <div class="frame">
+          <p class="label">GitHub Action · Open source · MIT · v1.0.0</p>
+          <h1 id="title">
+            Every pull request gets a video.
+            <span class="dim">Sixty seconds, narrated, made in your own CI.</span>
+          </h1>
+          <p class="lead">
+            Diffcast reads a pull request and makes a narrated walkthrough: what changed, why, how
+            it works, what's risky and how to test it. It posts the video on the PR and updates the
+            same comment on every push.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#setup">Add it to a repository</a>
+            <a class="button" href="https://github.com/EzraBuild/diffcast">View on GitHub</a>
+          </div>
+
+          <figure class="player">
+            <span class="cross tl" aria-hidden="true"></span>
+            <span class="cross tr" aria-hidden="true"></span>
+            <span class="cross bl" aria-hidden="true"></span>
+            <span class="cross br" aria-hidden="true"></span>
+            <!-- biome-ignore lint/a11y/useMediaCaption: the captions are burned into the video, which WCAG accepts as open captions -->
+            <video
+              controls
+              playsinline
+              preload="metadata"
+              poster="media/poster.jpg"
+              width="1920"
+              height="1080"
+              aria-describedby="video-caption"
+            >
+              <source src="media/demo.mp4" type="video/mp4" />
+              <a href="media/demo.mp4">Download the video (MP4, 2.8 MB)</a>
+            </video>
+            <figcaption id="video-caption" class="caption">
+              <span class="label">Real output</span>
+              The video Diffcast made for
+              <a href="https://github.com/EzraBuild/diffcast-demo/pull/3">demo PR #3</a>, which
+              limits failed logins to 5 a minute. 0:58, 2.8 MB, captions burned in.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="how" class="section" aria-labelledby="how-title">
+        <div class="frame">
+          <p class="label"><span class="num">01</span> How it works</p>
+          <h2 id="how-title">
+            Label it, and the video comes back.
+            <span class="dim">About two minutes on a free runner.</span>
+          </h2>
+          <ol class="steps">
+            <li>
+              <span class="label">Trigger</span>
+              <h3>Label or comment</h3>
+              <p>
+                Add the <code>diffcast</code> label to a pull request, or comment
+                <code>/diffcast</code> on it. Only people with write access can ask.
+              </p>
+            </li>
+            <li>
+              <span class="label">Write</span>
+              <h3>Read and check</h3>
+              <p>
+                Diffcast reads the diff through GitHub's API, writes a scene list with Claude or
+                Gemini, and checks every sentence against the diff, the PR text, the linked issue
+                and CI.
+              </p>
+            </li>
+            <li>
+              <span class="label">Post</span>
+              <h3>Render and post</h3>
+              <p>
+                It draws the code, speaks the narration on the runner, and posts one comment with a
+                GIF preview, chapters and what to check.
+              </p>
+            </li>
+          </ol>
+          <div class="frames">
+            <figure>
+              <img src="media/scene-overview.jpg" width="1920" height="1080" loading="lazy" alt="Scene 2 of the demo video: the files the pull request changes, with added and removed lines for each." />
+              <figcaption><span class="num">02</span> Files: where the change is</figcaption>
+            </figure>
+            <figure>
+              <img src="media/scene-code.jpg" width="1920" height="1080" loading="lazy" alt="Scene 3 of the demo video: the new limiter code, with the lines being described highlighted and the caption below." />
+              <figcaption><span class="num">03</span> Code: the lines that matter</figcaption>
+            </figure>
+            <figure>
+              <img src="media/scene-risks.jpg" width="1920" height="1080" loading="lazy" alt="Scene 5 of the demo video: three risks to check, each with the file and line it comes from." />
+              <figcaption><span class="num">05</span> Risks: with file and line</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="comment" class="section" aria-labelledby="comment-title">
+        <div class="frame split">
+          <div>
+            <p class="label"><span class="num">02</span> In the pull request</p>
+            <h2 id="comment-title">
+              One comment. <span class="dim">Updated on every push.</span>
+            </h2>
+            <ul class="list">
+              <li>A GIF preview that opens the full video.</li>
+              <li>A short summary, chapters, and what a reviewer should check.</li>
+              <li>The same comment is edited for each new commit, so the PR never fills up.</li>
+              <li>Docs-only and lockfile-only PRs get a short note instead of a video.</li>
+              <li>If the video can't be made, the walkthrough is posted as text, with the reason.</li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <img class="only-dark" src="media/comment-dark.png" width="816" height="762" loading="lazy" alt="The Diffcast comment on demo PR #3 on GitHub: a GIF of the video, a link to open it, a summary, and collapsed Chapters and What to check sections." />
+            <img class="only-light" src="media/comment-light.png" width="816" height="762" loading="lazy" alt="The Diffcast comment on demo PR #3 on GitHub: a GIF of the video, a link to open it, a summary, and collapsed Chapters and What to check sections." />
+            <figcaption class="caption">
+              <span class="label">Real output</span>
+              Screenshot of the comment on
+              <a href="https://github.com/EzraBuild/diffcast-demo/pull/3">demo PR #3</a>.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="accuracy" class="section" aria-labelledby="accuracy-title">
+        <div class="frame">
+          <p class="label"><span class="num">03</span> Accuracy</p>
+          <h2 id="accuracy-title">
+            Every sentence points to the diff.
+            <span class="dim">What can't be backed up is cut.</span>
+          </h2>
+          <dl class="stats">
+            <div>
+              <dt>Accuracy</dt>
+              <dd><strong>4.95</strong> / 5</dd>
+            </div>
+            <div>
+              <dt>Clarity</dt>
+              <dd><strong>4.1</strong> / 5</dd>
+            </div>
+            <div>
+              <dt>Statements fully supported</dt>
+              <dd><strong>497</strong> of 499</dd>
+            </div>
+            <div>
+              <dt>Statements wrong</dt>
+              <dd><strong>0</strong></dd>
+            </div>
+          </dl>
+          <p class="note">
+            Measured on 20 real pull requests from projects like Django, Rails, React and Redis. A
+            second model audited every statement against the full diff. Before that, it was given
+            18 planted mistakes and caught all of them.
+            <a href="https://github.com/EzraBuild/diffcast/blob/main/docs/eval/README.md">How it was tested</a>.
+          </p>
+        </div>
+      </section>
+
+      <section id="setup" class="section" aria-labelledby="setup-title">
+        <div class="frame split">
+          <div>
+            <p class="label"><span class="num">04</span> Setup</p>
+            <h2 id="setup-title">Four steps. <span class="dim">No server to run.</span></h2>
+            <ol class="numbered">
+              <li>
+                Add an API key as a repository secret: <code>ANTHROPIC_API_KEY</code> for Claude, or
+                <code>GOOGLE_GENERATIVE_AI_API_KEY</code> for Gemini, which has a free tier.
+              </li>
+              <li>
+                Copy
+                <a href="https://github.com/EzraBuild/diffcast/blob/main/examples/diffcast.yml"><code>examples/diffcast.yml</code></a>
+                to <code>.github/workflows/diffcast.yml</code>.
+              </li>
+              <li>Create a label called <code>diffcast</code>.</li>
+              <li>Add the label to a pull request, or comment <code>/diffcast</code> on it.</li>
+            </ol>
+            <p class="note">
+              Inputs, permissions and the optional paid voice are in the
+              <a href="https://github.com/EzraBuild/diffcast#readme">README</a>.
+            </p>
+          </div>
+          <div class="code">
+            <div class="code-bar">
+              <span class="label">.github/workflows/diffcast.yml</span>
+              <button class="copy" type="button" data-copy="workflow">Copy</button>
+            </div>
+            <pre id="workflow"><code>jobs:
+  diffcast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: EzraBuild/diffcast@v1
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
+            <p class="code-foot">
+              The excerpt that runs it. The full example adds the triggers and permissions.
+            </p>
+            <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="security" class="section" aria-labelledby="security-title">
+        <div class="frame">
+          <p class="label"><span class="num">05</span> Security</p>
+          <h2 id="security-title">
+            Runs in your CI. <span class="dim">There is no Diffcast server.</span>
+          </h2>
+          <ul class="grid-list">
+            <li>
+              <h3>Your key, your provider</h3>
+              <p>Your code goes to the AI provider you choose, with your key, and nowhere else.</p>
+            </li>
+            <li>
+              <h3>Never runs the PR</h3>
+              <p>It reads the diff through the API, and refuses <code>pull_request_target</code>.</p>
+            </li>
+            <li>
+              <h3>Secrets stay out</h3>
+              <p>
+                <code>.env</code> files, private keys and tokens in a diff are never sent or shown,
+                even when renamed.
+              </p>
+            </li>
+            <li>
+              <h3>Untrusted text</h3>
+              <p>
+                PR text can't steer the model, ping people or add links, and claims it can't back
+                up are cut.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="cost" class="section" aria-labelledby="cost-title">
+        <div class="frame">
+          <p class="label"><span class="num">06</span> Cost and limits</p>
+          <h2 id="cost-title">Free to run. <span class="dim">You pay only for the AI call.</span></h2>
+          <dl class="facts">
+            <div>
+              <dt>Time</dt>
+              <dd>1.5 to 2.5 minutes on a free runner, plus the AI call</dd>
+            </div>
+            <div>
+              <dt>Money</dt>
+              <dd>About $0.10 to $0.30 a video with Claude. The voice and rendering are free</dd>
+            </div>
+            <div>
+              <dt>Size</dt>
+              <dd>2.6 to 4.3 MB a video, 1080p with chapters</dd>
+            </div>
+            <div>
+              <dt>Language</dt>
+              <dd>Narration in English</dd>
+            </div>
+          </dl>
+          <p class="note">AI can be wrong. The checks catch invented names and numbers, not every misreading. Review the code.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="frame foot-inner">
+        <p>
+          <span class="mark" aria-hidden="true"></span>
+          Diffcast 1.0.0 · MIT licensed
+        </p>
+        <ul class="foot-links">
+          <li><a href="https://github.com/EzraBuild/diffcast">Source</a></li>
+          <li><a href="https://github.com/EzraBuild/diffcast/releases/tag/v1.0.0">Release notes</a></li>
+          <li><a href="https://github.com/EzraBuild/diffcast-demo">Demo repository</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

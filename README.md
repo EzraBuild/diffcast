@@ -2,6 +2,8 @@
 
 **Every pull request gets a 60-second video walkthrough.** Made by a GitHub Action, in your own CI. Free and open source.
 
+[Website](https://ezrabuild.github.io/diffcast/) · [Watch a real video](https://github.com/EzraBuild/diffcast-demo/pull/3) · [Release notes](https://github.com/EzraBuild/diffcast/releases/tag/v1.0.0)
+
 Diffcast reads a pull request and makes a narrated video: what changed, why, how it works, what's risky and how to test it. It posts the video on the PR and updates the same comment on every push.
 
 ![A code scene from a Diffcast video](docs/screenshots/scene-3-code.png)
