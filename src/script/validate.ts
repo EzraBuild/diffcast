@@ -1,5 +1,5 @@
 import type { PromptContext } from "../context/format.ts";
-import type { PullRequestContext } from "../context/types.ts";
+import { fileCount, type PullRequestContext } from "../context/types.ts";
 import type { Scene, Script, Sentence } from "./schema.ts";
 
 export const MIN_WORDS = 50;
@@ -22,7 +22,7 @@ export const narrationWords = (script: Script) =>
 /** Text behind each ref, used to check that names and numbers really appear there. */
 export function refTexts(ctx: PullRequestContext, shown: PromptContext): Map<string, string> {
   const m = new Map<string, string>();
-  const size = `${ctx.files.length} files, +${ctx.additions} -${ctx.deletions}, ${ctx.commits.length} commits`;
+  const size = `${fileCount(ctx)} files, +${ctx.additions} -${ctx.deletions}, ${ctx.commits.length} commits`;
   const files = ctx.files.map((f) => f.path).join("\n");
   const who = `${ctx.author} ${ctx.headRef} ${ctx.baseRef}`;
   m.set("pr", [ctx.title, ctx.body, size, who, files].join("\n"));

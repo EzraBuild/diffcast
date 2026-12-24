@@ -22,8 +22,14 @@ inputs:
     description: Model id. Defaults to claude-opus-5-5 (Anthropic) or gemini-3.8-flash (Google).
     required: false
   voice:
-    description: Kokoro voice id.
+    description: Kokoro voice id, for the free local voice.
     default: af_heart
+  elevenlabs-api-key:
+    description: Optional ElevenLabs key, for a paid voice. The narration text is then sent to ElevenLabs. Needs elevenlabs-voice too.
+    required: false
+  elevenlabs-voice:
+    description: ElevenLabs voice ID to read the narration.
+    required: false
   theme:
     description: dark or light.
     default: dark
@@ -80,8 +86,12 @@ runs:
       working-directory: ${{ github.action_path }}
       run: npx --yes pnpm@10.34.5 install --frozen-lockfile --prod
 
+    # Restored on every run. Saved only from the default branch (a /diffcast comment runs
+    # there): a cache saved by a PR belongs to that PR, so each one would store its own
+    # 300 MB copy and push the repository's other caches out.
     - name: Restore speech model
-      uses: actions/cache@v6
+      id: model
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/diffcast/models
         key: diffcast-kokoro-fp32-v1
@@ -96,6 +106,8 @@ runs:
         DIFFCAST_PROVIDER: ${{ inputs.provider }}
         DIFFCAST_MODEL: ${{ inputs.model }}
         DIFFCAST_VOICE: ${{ inputs.voice }}
+        DIFFCAST_ELEVENLABS_API_KEY: ${{ inputs.elevenlabs-api-key }}
+        DIFFCAST_ELEVENLABS_VOICE: ${{ inputs.elevenlabs-voice }}
         DIFFCAST_THEME: ${{ inputs.theme }}
         DIFFCAST_PREVIEW: ${{ inputs.preview }}
         DIFFCAST_STORAGE: ${{ inputs.storage }}
@@ -105,11 +117,24 @@ runs:
         DIFFCAST_REQUIRE_LABEL: ${{ inputs.require-label }}
         DIFFCAST_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         DIFFCAST_SCRIPT_FILE: ${{ inputs.script-file }}
-      run: node "$GITHUB_ACTION_PATH/src/main.ts"
+      # exec: on cancel the runner signals this shell, so Node must be the shell.
+      run: exec node "$GITHUB_ACTION_PATH/src/main.ts"
+
+    - name: Save speech model
+      if: >-
+        always() && steps.model.outputs.cache-hit != 'true'
+        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/diffcast/models
+        key: diffcast-kokoro-fp32-v1
 
     # Runs after the script because artifact credentials are not available to it.
     - name: Keep the video with the workflow run
       if: steps.run.outputs.video-path != ''
+      # A full artifact store must not turn the job red: the comment already has the video.
+      continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
         path: ${{ steps.run.outputs.video-path }}

@@ -1,5 +1,5 @@
 import { pickHunks } from "./rank.ts";
-import type { Hunk, HunkLine, PullRequestContext } from "./types.ts";
+import { fileCount, type Hunk, type HunkLine, type PullRequestContext } from "./types.ts";
 
 export interface ShownHunk {
   hunk: Hunk;
@@ -59,7 +59,7 @@ export function formatContext(ctx: PullRequestContext, opts: FormatOptions = {})
   parts.push(`# Pull request ${ctx.repo}#${ctx.number}`);
   parts.push(`Title: ${ctx.title}`);
   parts.push(
-    `Author: ${ctx.author} | ${ctx.headRef} -> ${ctx.baseRef} | +${ctx.additions} -${ctx.deletions}`,
+    `Author: ${ctx.author} | ${ctx.headRef} -> ${ctx.baseRef} | ${fileCount(ctx)} files, +${ctx.additions} -${ctx.deletions}`,
   );
   parts.push(
     `\n## PR description [ref: pr]\n${ctx.body.trim() ? clip(ctx.body.trim(), maxBody) : "(empty)"}`,
@@ -82,7 +82,12 @@ export function formatContext(ctx: PullRequestContext, opts: FormatOptions = {})
     );
   }
 
-  parts.push("\n## Files changed");
+  const cut = fileCount(ctx) > ctx.files.length;
+  parts.push(
+    cut
+      ? `\n## Files changed (the first ${ctx.files.length} of ${fileCount(ctx)}; the rest were not read)`
+      : "\n## Files changed",
+  );
   for (const f of ctx.files) {
     const note = f.skipped ? ` (not shown: ${f.skipped})` : "";
     const moved = f.previousPath ? ` (from ${f.previousPath})` : "";

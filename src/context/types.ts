@@ -74,9 +74,15 @@ export interface PullRequestContext {
   linkedIssue?: { number: number; title: string; body: string };
   ci?: { passed: number; failed: number; pending: number; failedNames: string[] };
   files: FileChange[];
+  /** GitHub's count of changed files. Only the first 300 are in `files`. */
+  changedFiles?: number;
   additions: number;
   deletions: number;
   shape: PrShape;
   /** Things that could not be read (missing permission, too many files), for the log. */
   notes: string[];
 }
+
+/** How many files the PR changes, including any past the 300 that were read. */
+export const fileCount = (ctx: Pick<PullRequestContext, "files" | "changedFiles">) =>
+  Math.max(ctx.changedFiles ?? 0, ctx.files.length);

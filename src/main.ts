@@ -1,14 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as core from "@actions/core";
+import { retry } from "@octokit/plugin-retry";
 import { Octokit } from "@octokit/rest";
 import { StatusComment } from "./action/comment.ts";
 import { resolveTrigger } from "./action/event.ts";
 import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
 import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
+import { onStop } from "./action/stop.ts";
+import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
+
+/** Retries GitHub's passing 5xx errors, so one hiccup doesn't end the run. */
+const GitHub = Octokit.plugin(retry);
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -33,7 +39,10 @@ async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promi
   const log = runUrl();
   core.setOutput("status", "failed");
   try {
-    await comment.status(`Could not make a video: ${message(err)}${log ? ` ([log](${log}))` : ""}`);
+    // Without the PR's comments, writing one could add a second Diffcast comment.
+    if (!comment.loaded) await comment.load();
+    const why = safeText(message(err)).slice(0, 500);
+    await comment.status(`Could not make a video: ${why}${log ? ` ([log](${log}))` : ""}`);
     core.setOutput("comment-url", comment.url ?? "");
   } catch (e) {
     core.error(`Could not update the PR comment either: ${message(e)}`);
@@ -44,7 +53,8 @@ async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promi
 
 async function main(): Promise<void> {
   const inputs = readInputs();
-  for (const s of [inputs.anthropicApiKey, inputs.googleApiKey, inputs.uploadToken])
+  const { anthropicApiKey, googleApiKey, elevenlabsApiKey, uploadToken } = inputs;
+  for (const s of [anthropicApiKey, googleApiKey, elevenlabsApiKey, uploadToken])
     if (s) core.setSecret(s);
   const eventName = process.env.GITHUB_EVENT_NAME ?? "";
   const eventPath = process.env.GITHUB_EVENT_PATH;
@@ -55,11 +65,25 @@ async function main(): Promise<void> {
   core.info(`Diffcast ${VERSION}: ${eventName} -> ${trigger.kind} (${trigger.reason})`);
   if (trigger.kind === "skip") return skip(trigger.reason, trigger.explain);
 
-  const octokit = new Octokit({ auth: inputs.githubToken, userAgent: `diffcast/${VERSION}` });
+  // GitHub Enterprise has its own API address, and its token must never go to github.com.
+  const baseUrl = process.env.GITHUB_API_URL;
+  const octokit = new GitHub({
+    auth: inputs.githubToken,
+    userAgent: `diffcast/${VERSION}`,
+    ...(baseUrl ? { baseUrl } : {}),
+  });
   if (trigger.requestedBy && !(await canWrite(octokit, owner, repo, trigger.requestedBy)))
     return skip(`${trigger.requestedBy} does not have write access`);
 
-  const comment = new StatusComment(octokit, owner, repo, trigger.pr);
+  const secrets = [
+    inputs.githubToken,
+    inputs.anthropicApiKey,
+    inputs.googleApiKey,
+    inputs.elevenlabsApiKey,
+    inputs.uploadToken,
+  ];
+  const comment = new StatusComment(octokit, owner, repo, trigger.pr, secrets.filter(Boolean));
+  onStop(comment, () => comment.loaded);
   try {
     await comment.load();
     const keyProblem = missingKey(inputs);
@@ -94,4 +118,5 @@ async function main(): Promise<void> {
 }
 
 // Anything thrown here happened before there was a PR to comment on (bad inputs, no event).
-main().catch((err: unknown) => core.setFailed(message(err)));
+// Awaited, so a run that can never finish exits with code 13 instead of passing quietly.
+await main().catch((err: unknown) => core.setFailed(message(err)));

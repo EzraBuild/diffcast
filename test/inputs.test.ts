@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { InputError, missingKey, readInputs } from "../src/action/inputs.ts";
 
@@ -37,10 +38,36 @@ describe("readInputs", () => {
   });
 });
 
+describe("action.yml", () => {
+  it("passes every input the code reads, and no others", () => {
+    const manifest = readFileSync("action.yml", "utf8");
+    const code = readFileSync("src/action/inputs.ts", "utf8");
+    const passed = [...manifest.matchAll(/DIFFCAST_(\w+): \$\{\{ inputs\.([\w-]+) \}\}/g)];
+    const read = [...code.matchAll(/(?:get\("|env\.DIFFCAST_)(\w+)/g)].map((m) => m[1]);
+    expect(passed.map((m) => m[1]).sort()).toEqual([...new Set(read)].sort());
+    for (const [, env = "", input = ""] of passed) {
+      expect(input.toUpperCase().replaceAll("-", "_")).toBe(env);
+      expect(manifest).toContain(`\n  ${input}:\n`);
+    }
+  });
+});
+
 describe("missingKey", () => {
   it("names the secret to add", () => {
     expect(missingKey(readInputs(base))).toContain("ANTHROPIC_API_KEY");
     expect(missingKey(readInputs({ ...base, DIFFCAST_PROVIDER: "google" }))).toContain("GOOGLE_");
+  });
+
+  it("asks for a key that was pasted wrongly, without quoting it", () => {
+    for (const key of ["sk-ant-abc\ndef", "sk-ant-abc def", "sk-ant-\u201dabc"]) {
+      const msg = missingKey(readInputs({ ...base, DIFFCAST_ANTHROPIC_API_KEY: key })) ?? "";
+      expect(msg).toContain("Copy it again");
+      expect(msg).not.toContain("abc");
+    }
+    const google = { ...base, DIFFCAST_PROVIDER: "google", DIFFCAST_GOOGLE_API_KEY: "AIza x" };
+    expect(missingKey(readInputs(google))).toContain("Google AI key");
+    const upload = { ...base, DIFFCAST_ANTHROPIC_API_KEY: "a", DIFFCAST_UPLOAD_TOKEN: "gho_a\nb" };
+    expect(missingKey(readInputs(upload))).toContain("upload-token");
   });
 
   it("is satisfied by the right key, or by a script file", () => {

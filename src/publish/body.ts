@@ -8,23 +8,44 @@ export const clock = (seconds: number) => {
 };
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 
-/** Keeps generated text from pinging people, linking issues or breaking the layout. */
-export const safeText = (s: string) =>
+/** Text outside code: no mentions, issue links, autolinks, HTML or Markdown syntax. */
+const plain = (s: string) =>
   s
-    .split("`")
-    // Inside backticks GitHub already ignores all of these.
-    .map((part, i) =>
-      i % 2 === 1
-        ? part
-        : part
-            .replace(/</g, "&lt;")
-            .replace(/@(?=[\w-])/g, "@\u200B")
-            .replace(/#(?=\d)/g, "#\u200B")
-            .replace(/([[\]|*_~])/g, "\\$1"),
-    )
-    .join("`")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\\/g, "\\\\")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/([[\]|*_~])/g, "\\$1")
+    .replace(/@(?=[\w-])/g, "@\u200B")
+    .replace(/#(?=\d)/g, "#\u200B")
+    .replace(/:\/\//g, ":\u200B//")
+    .replace(/\b(www)\./gi, "$1\u200B.");
+
+/**
+ * Keeps generated text from pinging people, adding links or breaking the layout. Code in
+ * backticks is kept as it is, because GitHub ignores mentions and links inside it. A
+ * backtick without a partner is plain text, so it can't switch the escaping off.
+ */
+export function safeText(s: string): string {
+  const parts = s.replace(/\s+/g, " ").trim().split("`");
+  const unclosed = parts.length % 2 === 0 ? parts.length - 1 : -1;
+  let out = "";
+  parts.forEach((part, i) => {
+    if (i === unclosed) out += `\\\`${plain(part)}`;
+    else if (i % 2 === 1) out += `\`${part}\``;
+    else out += plain(part);
+  });
+  // A leading # or > would make the line a heading or a quote.
+  return out.replace(/^([#>+=-])/, "\\$1");
+}
+
+/** Any text as inline code, whatever backticks or line breaks it holds. */
+export function codeSpan(text: string): string {
+  const t = text.replace(/\p{Cc}+/gu, " ");
+  const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = /^[` ]|[` ]$/.test(t) ? " " : "";
+  return `${fence}${pad}${t}${pad}${fence}`;
+}
 
 export interface Media {
   /** GIF link, when the storage has one. */
@@ -102,7 +123,8 @@ export function textOnlyBody(ctx: PullRequestContext): string | undefined {
   if (!why) return undefined;
   const top = ctx.files.toSorted((a, b) => b.additions + b.deletions - a.additions - a.deletions);
   const lines = [why, ""];
-  for (const f of top.slice(0, 8)) lines.push(`- \`${f.path}\` +${f.additions} −${f.deletions}`);
+  for (const f of top.slice(0, 8))
+    lines.push(`- ${codeSpan(f.path)} +${f.additions} −${f.deletions}`);
   if (top.length > 8) lines.push(`- and ${top.length - 8} more`);
   return lines.join("\n");
 }
