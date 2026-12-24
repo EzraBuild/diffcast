@@ -44,3 +44,6 @@ jobs:
           # or Gemini, which has a free tier. Google may use free-tier content to improve
           # its products, so use a paid key for private code:
           # google-api-key: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          # Optional: a paid ElevenLabs voice instead of the free one.
+          # elevenlabs-api-key: ${{ secrets.ELEVENLABS_API_KEY }}
+          # elevenlabs-voice: your-voice-id

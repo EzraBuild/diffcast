@@ -22,8 +22,14 @@ inputs:
     description: Model id. Defaults to claude-opus-5-5 (Anthropic) or gemini-3.8-flash (Google).
     required: false
   voice:
-    description: Kokoro voice id.
+    description: Kokoro voice id, for the free local voice.
     default: af_heart
+  elevenlabs-api-key:
+    description: Optional ElevenLabs key, for a paid voice. The narration text is then sent to ElevenLabs. Needs elevenlabs-voice too.
+    required: false
+  elevenlabs-voice:
+    description: ElevenLabs voice ID to read the narration.
+    required: false
   theme:
     description: dark or light.
     default: dark
@@ -96,6 +102,8 @@ runs:
         DIFFCAST_PROVIDER: ${{ inputs.provider }}
         DIFFCAST_MODEL: ${{ inputs.model }}
         DIFFCAST_VOICE: ${{ inputs.voice }}
+        DIFFCAST_ELEVENLABS_API_KEY: ${{ inputs.elevenlabs-api-key }}
+        DIFFCAST_ELEVENLABS_VOICE: ${{ inputs.elevenlabs-voice }}
         DIFFCAST_THEME: ${{ inputs.theme }}
         DIFFCAST_PREVIEW: ${{ inputs.preview }}
         DIFFCAST_STORAGE: ${{ inputs.storage }}

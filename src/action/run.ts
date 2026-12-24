@@ -12,6 +12,7 @@ import { generateScript } from "../script/generate.ts";
 import type { ScriptModel } from "../script/models/types.ts";
 import { Script } from "../script/schema.ts";
 import { validateScript } from "../script/validate.ts";
+import { voicesFor } from "../tts/voices.ts";
 import { VERSION } from "../version.ts";
 import type { StatusComment } from "./comment.ts";
 import type { Inputs } from "./inputs.ts";
@@ -124,15 +125,14 @@ export async function run(r: RunInput): Promise<Outcome> {
   const preview = inputs.preview ? await capture(r.octokit, ctx, r.log) : undefined;
   let video: VideoResult;
   try {
-    const { voice, theme } = inputs;
     const make = r.render ?? makeVideo;
     video = await make({
       ctx,
       shown,
       script,
       outDir: r.outDir,
-      voice,
-      theme,
+      voices: voicesFor(inputs, r.log),
+      theme: inputs.theme,
       preview,
       log: r.log,
     });
@@ -146,6 +146,10 @@ export async function run(r: RunInput): Promise<Outcome> {
   if (video.silent) {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
+  }
+  if (video.voiceChanged) {
+    r.warn(`The free voice read this video: ${video.voiceChanged}`);
+    notes.push(`read by the free voice, because ${video.voiceChanged}`);
   }
   await comment.publish(
     videoBody({

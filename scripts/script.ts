@@ -12,7 +12,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnvFile } from "node:process";
 import { Octokit } from "@octokit/rest";
-import { readInputs } from "../src/action/inputs.ts";
+import { type Inputs, readInputs } from "../src/action/inputs.ts";
 import { gatherContext } from "../src/context/github.ts";
 import { type GenerateResult, generateScript } from "../src/script/generate.ts";
 import { createModel } from "../src/script/models/index.ts";
@@ -20,12 +20,17 @@ import { narrationWords } from "../src/script/validate.ts";
 
 const OUT = "out/scripts";
 
-export function localModel() {
+/** The Action's inputs, from .env.local and the environment. */
+export function localInputs(): Inputs {
   if (existsSync(".env.local")) loadEnvFile(".env.local");
   const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_TOKEN: "unused" };
   const noKey = !env.ANTHROPIC_API_KEY && !env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (noKey && !env.DIFFCAST_PROVIDER) env.DIFFCAST_PROVIDER = "claude-cli";
-  const inputs = readInputs(env);
+  return readInputs(env);
+}
+
+export function localModel() {
+  const inputs = localInputs();
   return { model: createModel(inputs), provider: inputs.provider };
 }
 
