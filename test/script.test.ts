@@ -8,7 +8,8 @@ import { AiSdkModel, anthropicModel, explain, googleModel } from "../src/script/
 import type { ModelRequest, ScriptModel } from "../src/script/models/types.ts";
 import { wrapContext } from "../src/script/prompt.ts";
 import type { Scene, Script, Sentence } from "../src/script/schema.ts";
-import { normalizeScript, pruneScript, validateScript } from "../src/script/validate.ts";
+import { normalizeScript, pruneScript, refTexts, validateScript } from "../src/script/validate.ts";
+import { sampleContext } from "./fixtures/sample.ts";
 
 const ctx: PullRequestContext = {
   repo: "acme/api",
@@ -368,5 +369,15 @@ describe("AiSdkModel", () => {
       fallbacks: "default",
       output_config: { effort: "medium", format: { type: "json_schema" } },
     });
+  });
+});
+
+describe("big PRs", () => {
+  it("say how many files really changed, beyond the 300 that were read", () => {
+    const ctx = { ...sampleContext(), changedFiles: 1200 };
+    const shown = formatContext(ctx);
+    expect(shown.text).toContain(`the first ${ctx.files.length} of 1200`);
+    expect(shown.text).toMatch(/1200 files, \+/);
+    expect(refTexts(ctx, shown).get("pr")).toContain("1200 files");
   });
 });

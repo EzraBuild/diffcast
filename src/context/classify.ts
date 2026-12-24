@@ -24,8 +24,9 @@ const LOCKFILES = new Set([
 const BINARY_EXT =
   /\.(png|jpe?g|gif|webp|avif|ico|bmp|tiff?|psd|pdf|zip|gz|tgz|bz2|xz|7z|rar|jar|war|woff2?|ttf|otf|eot|mp3|mp4|mov|webm|wav|ogg|flac|exe|dll|so|dylib|a|o|class|pyc|wasm|bin|dat|db|sqlite3?|onnx|pt|ckpt)$/i;
 
+// build/ and out/ only at the root: deeper down they are often real code (go/build, src/build).
 const GENERATED =
-  /(^|\/)(dist|build|out|coverage|\.next|\.nuxt|__generated__|generated)\/|\.min\.(js|css)$|\.map$|\.snap$|(^|\/)__snapshots__\/|_pb2(_grpc)?\.py$|\.pb\.go$|\.pb\.(cc|h)$|\.g\.dart$|\.designer\.cs$|(^|\/)CHANGELOG\.md$/i;
+  /^(build|out)\/|(^|\/)(dist|coverage|\.next|\.nuxt|__generated__|generated)\/|\.min\.(js|css)$|\.map$|\.snap$|(^|\/)__snapshots__\/|_pb2(_grpc)?\.py$|\.pb\.go$|\.pb\.(cc|h)$|\.g\.dart$|\.designer\.cs$|(^|\/)CHANGELOG\.md$/i;
 
 const VENDORED = /(^|\/)(vendor|node_modules|third_party|third-party|\.yarn|bower_components)\//i;
 
@@ -53,6 +54,8 @@ export function fileKind(path: string): FileKind {
     /(^|\/)test_[^/]+\.py$/.test(p)
   )
     return "test";
+  // Text files that configure a build or list dependencies are not documentation.
+  if (/(^|\/)(requirements[^/]*|constraints[^/]*|cmakelists)\.txt$/.test(p)) return "config";
   if (/\.(md|mdx|rst|txt|adoc|[1-9])$/.test(p) || p.startsWith("docs/") || p.includes("/docs/"))
     return "docs";
   if (
