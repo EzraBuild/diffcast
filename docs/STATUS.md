@@ -2,6 +2,10 @@
 
 Updated 2026-12-24. **Version 1.0.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
 
+## Site
+
+[ezrabuild.github.io/diffcast](https://ezrabuild.github.io/diffcast/): one page with the real video and PR comment, the measured accuracy, setup, security and cost. It is plain HTML and CSS in `site/`, published to GitHub Pages by `.github/workflows/pages.yml` when `site/` changes on `main`. Checked at 1440, 1024 and 390 px, in both themes, with no console errors (`docs/screenshots/site-*.png`).
+
 ## Review round (merged)
 
 Two independent reviews of the v1 code found 24 problems, and I found a key leak. All are fixed, each with a test that fails on the old code. `node eval/recheck.ts` re-checks the 20 eval scripts with the stricter rules: nothing flagged.

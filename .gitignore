@@ -29,3 +29,5 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+# The site's one demo video is an asset, not test media.
+!site/media/*.mp4
