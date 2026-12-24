@@ -65,7 +65,13 @@ async function main(): Promise<void> {
   core.info(`Diffcast ${VERSION}: ${eventName} -> ${trigger.kind} (${trigger.reason})`);
   if (trigger.kind === "skip") return skip(trigger.reason, trigger.explain);
 
-  const octokit = new GitHub({ auth: inputs.githubToken, userAgent: `diffcast/${VERSION}` });
+  // GitHub Enterprise has its own API address, and its token must never go to github.com.
+  const baseUrl = process.env.GITHUB_API_URL;
+  const octokit = new GitHub({
+    auth: inputs.githubToken,
+    userAgent: `diffcast/${VERSION}`,
+    ...(baseUrl ? { baseUrl } : {}),
+  });
   if (trigger.requestedBy && !(await canWrite(octokit, owner, repo, trigger.requestedBy)))
     return skip(`${trigger.requestedBy} does not have write access`);
 

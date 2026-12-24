@@ -178,6 +178,22 @@ describe("run", () => {
     expect(t.warnings.join()).toContain("No inline player");
   });
 
+  it("does not send the upload token anywhere on GitHub Enterprise", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubEnv("GITHUB_SERVER_URL", "https://git.example.com");
+    try {
+      const t = setup({ env: { DIFFCAST_UPLOAD_TOKEN: "gho_abc" } });
+      expect(await run(t.base)).toMatchObject({ status: "done" });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(t.last()).toContain("the inline player only works on github.com");
+      expect(t.last()).toContain("Open the video");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("posts the walkthrough as text when rendering fails", async () => {
     const t = setup();
     const render = async () => {
