@@ -1,6 +1,6 @@
 {
   "name": "diffcast",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Every pull request gets a 60-second narrated video walkthrough.",
   "license": "MIT",
