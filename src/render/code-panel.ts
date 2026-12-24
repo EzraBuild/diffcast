@@ -13,8 +13,6 @@ export const ROW_H = 34;
 const NUM_W = 62;
 const SIGN_W = 30;
 const PAD = 20;
-/** Where code starts, after the two line-number columns and the sign. */
-const CODE_X = PAD + NUM_W * 2 + SIGN_W;
 /** Drawn larger than shown, so zoomed code stays sharp. */
 const SCALE = 2;
 const MAX_ZOOM = 1.5;
@@ -78,7 +76,30 @@ export function renderCodePanel(rows: HunkLine[], tokens: Token[][], width: numb
   const probe = createCanvas(8, 8).getContext("2d");
   probe.font = `400 ${CODE_PX}px "${FONTS.mono}"`;
   const charW = probe.measureText("0").width;
-  const widths = rows.map((r) => CODE_X + Math.min(MAX_COLS, r.text.length) * charW);
+  // Wide enough for the longest line number: 10000 and up don't fit the default.
+  const digits = Math.max(
+    1,
+    ...rows.map((r) => String(Math.max(r.oldNo ?? 0, r.newNo ?? 0)).length),
+  );
+  const numW = Math.max(NUM_W, Math.ceil(digits * charW) + 24);
+  const codeX = PAD + numW * 2 + SIGN_W;
+  // Each piece is measured: Chinese, Japanese and emoji are wider than a "0".
+  const pieces = rows.map((_, i) => {
+    let col = 0;
+    let x = codeX;
+    return (tokens[i] ?? []).map((t) => {
+      const text = t.text.slice(0, Math.max(0, MAX_COLS - col));
+      col += t.text.length;
+      const at = x;
+      x += text ? probe.measureText(text).width : 0;
+      return { text, color: t.color, x: at };
+    });
+  });
+  const widths = rows.map((r, i) => {
+    const last = pieces[i]?.at(-1);
+    const measured = last ? last.x + probe.measureText(last.text).width : codeX;
+    return r.text ? Math.max(measured, codeX) : codeX;
+  });
   // Wide enough to fill the view when zoomed all the way out.
   const w = Math.ceil(Math.max(width / MIN_ZOOM, ...widths) + PAD);
   const h = rows.length * ROW_H;
@@ -97,20 +118,18 @@ export function renderCodePanel(rows: HunkLine[], tokens: Token[][], width: numb
     }
     ctx.fillStyle = p.dim;
     ctx.textAlign = "right";
-    if (row.oldNo !== undefined) ctx.fillText(String(row.oldNo), PAD + NUM_W - 12, y);
-    if (row.newNo !== undefined) ctx.fillText(String(row.newNo), PAD + NUM_W * 2 - 12, y);
+    if (row.oldNo !== undefined) ctx.fillText(String(row.oldNo), PAD + numW - 12, y);
+    if (row.newNo !== undefined) ctx.fillText(String(row.newNo), PAD + numW * 2 - 12, y);
     ctx.textAlign = "left";
     if (row.kind !== "ctx") {
       // The sign says what the colour says, for viewers who can't tell red from green.
       ctx.fillStyle = row.kind === "add" ? p.addFg : p.delFg;
-      ctx.fillText(row.kind === "add" ? "+" : "−", PAD + NUM_W * 2, y);
+      ctx.fillText(row.kind === "add" ? "+" : "−", PAD + numW * 2, y);
     }
-    let col = 0;
-    for (const t of tokens[i] ?? []) {
-      const text = t.text.slice(0, Math.max(0, MAX_COLS - col));
-      ctx.fillStyle = t.color;
-      ctx.fillText(text, CODE_X + col * charW, y);
-      col += t.text.length;
+    for (const piece of pieces[i] ?? []) {
+      if (!piece.text) continue;
+      ctx.fillStyle = piece.color;
+      ctx.fillText(piece.text, piece.x, y);
     }
   });
   return { canvas, rows: rows.length, widths } satisfies CodePanel;

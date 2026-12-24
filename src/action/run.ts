@@ -5,13 +5,14 @@ import { gatherContext } from "../context/github.ts";
 import type { PullRequestContext } from "../context/types.ts";
 import { makeVideo, type VideoInput, type VideoResult } from "../pipeline.ts";
 import { capturePreview } from "../preview/capture.ts";
-import { attach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
+import { attach, canAttach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
 import { failedVideoBody, type Media, textOnlyBody, videoBody } from "../publish/body.ts";
 import { publishToRef } from "../publish/ref.ts";
 import { generateScript } from "../script/generate.ts";
 import type { ScriptModel } from "../script/models/types.ts";
 import { Script } from "../script/schema.ts";
 import { validateScript } from "../script/validate.ts";
+import { voicesFor } from "../tts/voices.ts";
 import { VERSION } from "../version.ts";
 import type { StatusComment } from "./comment.ts";
 import type { Inputs } from "./inputs.ts";
@@ -71,7 +72,10 @@ async function store(r: RunInput, ctx: PullRequestContext, video: VideoResult) {
   const media: Media = {};
   const notes: string[] = [];
   if (r.runUrl) media.run = r.runUrl;
-  if (r.inputs.uploadToken) {
+  if (r.inputs.uploadToken && !canAttach()) {
+    r.warn("upload-token only works on github.com, so the video is stored without a player.");
+    notes.push("the inline player only works on github.com");
+  } else if (r.inputs.uploadToken) {
     try {
       if (video.videoBytes > FREE_VIDEO_LIMIT)
         r.warn("The video is over 10 MB, which GitHub refuses on free plans.");
@@ -124,15 +128,14 @@ export async function run(r: RunInput): Promise<Outcome> {
   const preview = inputs.preview ? await capture(r.octokit, ctx, r.log) : undefined;
   let video: VideoResult;
   try {
-    const { voice, theme } = inputs;
     const make = r.render ?? makeVideo;
     video = await make({
       ctx,
       shown,
       script,
       outDir: r.outDir,
-      voice,
-      theme,
+      voices: voicesFor(inputs, r.log),
+      theme: inputs.theme,
       preview,
       log: r.log,
     });
@@ -146,6 +149,10 @@ export async function run(r: RunInput): Promise<Outcome> {
   if (video.silent) {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
+  }
+  if (video.voiceChanged) {
+    r.warn(`The free voice read this video: ${video.voiceChanged}`);
+    notes.push(`read by the free voice, because ${video.voiceChanged}`);
   }
   await comment.publish(
     videoBody({

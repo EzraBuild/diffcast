@@ -44,7 +44,7 @@ describe("makeVideo", () => {
       shown,
       script: shortScript(),
       outDir: join(dir, "a"),
-      loadSpeaker: async () => beep,
+      voices: [async () => beep],
     });
     const info = probe(res.videoPath);
     expect(info).toMatch(/Video: h264.*yuv420p\(tv, bt709.*1920x1080.*30 fps/);
@@ -66,13 +66,46 @@ describe("makeVideo", () => {
       shown,
       script: { ...s, scenes: s.scenes.slice(0, 2) },
       outDir: join(dir, "b"),
-      loadSpeaker: async () => {
-        throw new Error("model download failed");
-      },
+      voices: [
+        async () => {
+          throw new Error("model download failed");
+        },
+      ],
     });
     expect(quiet.silent).toBe("model download failed");
+    expect(quiet.voiceChanged).toBeUndefined();
     expect(probe(quiet.videoPath)).not.toContain("Audio:");
     expect(quiet.duration).toBeGreaterThan(5);
+  }, 120_000);
+
+  it("lets the next voice read everything when the first one fails half way", async () => {
+    let said = 0;
+    const flaky: Speaker = {
+      speak: async (text) => {
+        if (++said === 2) throw new Error("out of credits");
+        return beep.speak(text);
+      },
+    };
+    const s = shortScript();
+    const script = { ...s, scenes: s.scenes.slice(0, 1) };
+    let read = 0;
+    const second: Speaker = {
+      speak: (text) => {
+        read++;
+        return beep.speak(text);
+      },
+    };
+    const res = await makeVideo({
+      ctx,
+      shown,
+      script,
+      outDir: join(dir, "c"),
+      voices: [async () => flaky, async () => second],
+    });
+    expect(res.voiceChanged).toBe("out of credits");
+    expect(res.silent).toBeUndefined();
+    expect(read).toBe(script.scenes.flatMap((x) => x.narration).length);
+    expect(probe(res.videoPath)).toContain("Audio:");
   }, 120_000);
 });
 

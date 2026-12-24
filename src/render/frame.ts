@@ -80,7 +80,11 @@ export class Frame {
       return ctx.measureText(s + number).width <= room;
     };
     if (!fits(repo)) repo = repo.split("/").pop() ?? repo;
-    while (repo.length > 3 && !fits(`${repo}…`)) repo = repo.slice(0, -1);
+    // Only a name that still doesn't fit is cut, and then it says so.
+    if (!fits(repo)) {
+      while (repo.length > 3 && !fits(`${repo}…`)) repo = repo.slice(0, -1);
+      repo = `${repo}…`;
+    }
     const w = drawMono(ctx, repo, L.x + 28, mid, p.fg, { size: 20, weight: 500 });
     drawMono(ctx, number, L.x + 28 + w, mid, p.dim, { size: 20 });
   }
@@ -145,7 +149,12 @@ export function drawHeadline(
     const gap = first && second ? size * 0.28 : 0;
     const width = (first?.width ?? 0) + gap + (second?.width ?? 0);
     if (width > L.w && size > opts.minSize) continue;
-    if (first) drawRich(ctx, [first], L.x, opts.y, 0, a);
+    // Still too wide at the smallest size: cut the title with an ellipsis.
+    const fitted =
+      first && first.width > L.w
+        ? clampLines(layoutRich(ctx, title, L.w - size * 0.8, a), 1)[0]
+        : first;
+    if (fitted) drawRich(ctx, [fitted], L.x, opts.y, 0, a);
     // At the smallest size a long subtitle is dropped rather than run off the screen.
     if (second && width <= L.w)
       drawRich(ctx, [second], L.x + (first?.width ?? 0) + gap, opts.y, 0, b);

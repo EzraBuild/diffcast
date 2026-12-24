@@ -49,6 +49,8 @@ type Point = [number, number];
 export interface Route {
   points: Point[];
   label: Point;
+  /** How wide the label may be without covering a box. */
+  room: number;
 }
 
 const middle = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -62,9 +64,22 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
     const x = a.x + a.w / 2;
     const from: Point = [x, down ? a.y + a.h : a.y];
     const to: Point = [x, down ? b.y : b.y + b.h];
-    return { points: [from, to], label: middle(from, to) };
+    return { points: [from, to], label: middle(from, to), room: a.w - 16 };
   }
   if (b.x > a.x) {
+    // Columns in between would sit under a straight arrow: go over all the boxes instead.
+    if (boxes.some((c) => c.x > a.x && c.x < b.x)) {
+      const high = Math.min(...boxes.map((c) => c.y)) - 40;
+      const ax = a.x + a.w / 2;
+      const bx = b.x + b.w / 2;
+      const p: Point[] = [
+        [ax, a.y],
+        [ax, high],
+        [bx, high],
+        [bx, b.y],
+      ];
+      return { points: p, label: [(ax + bx) / 2, high], room: bx - ax - 40 };
+    }
     const mx = b.x - (b.x - (a.x + a.w)) / 2;
     const p: Point[] = [
       [a.x + a.w, ay],
@@ -75,6 +90,7 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
     return {
       points: p,
       label: ay === by ? middle([a.x + a.w, ay], [b.x, by]) : [mx, (ay + by) / 2],
+      room: b.x - (a.x + a.w) - 16,
     };
   }
   // Back to an earlier column. It runs beside the forward arrow, on the side that does
@@ -82,6 +98,7 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
   const side = ay <= by ? 30 : -30;
   const between = boxes.some((c) => c.x > b.x && c.x < a.x);
   const gap = between ? 60 : (a.x - (b.x + b.w)) / 2;
+  const room = a.x - (b.x + b.w) - 16;
   const out = a.x - gap + (between ? 0 : 46);
   if (!between) {
     const p: Point[] = [
@@ -97,8 +114,9 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
           [b.x + b.w, by + side],
         ],
         label: middle([a.x, ay + side], [b.x + b.w, by + side]),
+        room,
       };
-    return { points: p, label: middle([b.x + b.w, by + side], [out - 46, by + side]) };
+    return { points: p, label: middle([b.x + b.w, by + side], [out - 46, by + side]), room };
   }
   // Other columns are in the way: go underneath everything.
   const low = Math.max(...boxes.map((c) => c.y + c.h)) + 34;
@@ -111,8 +129,41 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
     [into, by + side],
     [b.x + b.w, by + side],
   ];
-  return { points: p, label: [(out + into) / 2, low] };
+  return { points: p, label: [(out + into) / 2, low], room: out - into - 24 };
 }
+
+/**
+ * Breaks a label into at most two lines that fit `room`, at the size that fits, with an
+ * ellipsis when even that is not enough.
+ */
+export function fitLabel(ctx: SKRSContext2D, text: string, room: number) {
+  for (const size of [19, 16]) {
+    ctx.font = `400 ${size}px "Geist Mono"`;
+    const width = (s: string) => ctx.measureText(s).width;
+    const lines: string[] = [];
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const last = lines.at(-1);
+      if (last !== undefined && width(`${last} ${word}`) <= room)
+        lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    if (lines.length <= 2 && lines.every((l) => width(l) <= room)) return { lines, size };
+    if (size === 16) {
+      const kept = lines.slice(0, 2);
+      kept[kept.length - 1] = fitEnd(kept.at(-1) ?? "", room, width, lines.length > 2);
+      if (kept[0] && width(kept[0]) > room) kept[0] = fitEnd(kept[0], room, width, true);
+      return { lines: kept, size };
+    }
+  }
+  return { lines: [text], size: 16 };
+}
+
+const fitEnd = (s: string, room: number, width: (s: string) => number, cut: boolean) => {
+  let out = s;
+  if (!cut && width(out) <= room) return out;
+  while (out.length > 1 && width(`${out}…`) > room) out = out.slice(0, -1);
+  return `${out.trimEnd()}…`;
+};
 
 function drawRoute(ctx: SKRSContext2D, pts: Point[], part: number, color: string): void {
   const lens = pts
@@ -170,13 +221,17 @@ export const prepareDiagram: PrepareScene = ({ timed, palette: p }) => {
       if (e.label)
         labels.push(() => {
           ctx.globalAlpha = alpha * part;
-          const text = e.label.replaceAll("`", "");
-          const short = text.length > 26 ? `${text.slice(0, 25)}…` : text;
-          ctx.font = '400 19px "Geist Mono"';
-          const w = ctx.measureText(short).width + 20;
+          const { lines, size } = fitLabel(ctx, e.label.replaceAll("`", ""), path.room);
+          ctx.font = `400 ${size}px "Geist Mono"`;
+          const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20;
+          const lh = size * 1.35;
+          const h = lines.length * lh + 12;
           ctx.fillStyle = p.bg;
-          ctx.fillRect(cx - w / 2, cy - 17, w, 34);
-          drawMono(ctx, short, cx, cy, p.muted, { size: 19, align: "center" });
+          ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+          lines.forEach((line, k) => {
+            const y = cy + (k - (lines.length - 1) / 2) * lh;
+            drawMono(ctx, line, cx, y, p.muted, { size, align: "center" });
+          });
           ctx.globalAlpha = alpha;
         });
     });
@@ -187,9 +242,16 @@ export const prepareDiagram: PrepareScene = ({ timed, palette: p }) => {
       ctx.strokeStyle = p.tick;
       ctx.lineWidth = 1;
       ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
-      const label = fitPath(ctx, b.label, b.w - 32, 24);
+      // A smaller size before a cut name: "…fyPassword" says less than a smaller word.
+      let size = 24;
+      ctx.font = `500 ${size}px "Geist Mono"`;
+      while (size > 18 && ctx.measureText(b.label).width > b.w - 32) {
+        size -= 1;
+        ctx.font = `500 ${size}px "Geist Mono"`;
+      }
+      const label = fitPath(ctx, b.label, b.w - 32, size);
       drawMono(ctx, label, b.x + b.w / 2, b.y + b.h / 2, p.fg, {
-        size: 24,
+        size,
         weight: 500,
         align: "center",
       });
