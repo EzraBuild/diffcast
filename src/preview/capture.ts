@@ -48,6 +48,9 @@ export async function capturePreview(
     const chrome = browser;
     const shoot = async (base: string) => {
       const url = new URL(route, base).href;
+      // The browser only ever opens the deployment it was given.
+      if (new URL(url).origin !== new URL(base).origin)
+        throw new Error(`${route} would leave ${base}, so it was not opened`);
       const shot = await chrome.capture(url, SIZE);
       const why = rejectShot(shot, url);
       if (why) throw new Error(`${url} was skipped: ${why}`);
