@@ -35,6 +35,7 @@ The first run downloads the voice model (326 MB) and caches it.
 | PR from a fork (no comment)                                                 | Skipped: GitHub gives these runs no secrets   |
 | Only docs, lockfiles, or binary files changed                               | Posts a short text note instead               |
 | The video can't be made                                                     | Posts the walkthrough as text, with the error |
+| The run is cancelled or times out                                           | The comment says it stopped                   |
 
 A failure never blocks merging unless you set `fail-on-error: true`.
 

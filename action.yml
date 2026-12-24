@@ -113,11 +113,14 @@ runs:
         DIFFCAST_REQUIRE_LABEL: ${{ inputs.require-label }}
         DIFFCAST_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         DIFFCAST_SCRIPT_FILE: ${{ inputs.script-file }}
-      run: node "$GITHUB_ACTION_PATH/src/main.ts"
+      # exec: on cancel the runner signals this shell, so Node must be the shell.
+      run: exec node "$GITHUB_ACTION_PATH/src/main.ts"
 
     # Runs after the script because artifact credentials are not available to it.
     - name: Keep the video with the workflow run
       if: steps.run.outputs.video-path != ''
+      # A full artifact store must not turn the job red: the comment already has the video.
+      continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
         path: ${{ steps.run.outputs.video-path }}
