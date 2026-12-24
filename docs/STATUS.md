@@ -1,12 +1,10 @@
 # Status
 
-Updated 2026-12-24. **v1 is built, and a review round is waiting to merge.** It has not run with a real API key yet.
+Updated 2026-12-24. **v1 is built and reviewed, and the repository is public.** It has not run with a real API key yet.
 
-## Waiting to merge
+## Review round (merged)
 
-GitHub Actions stopped starting jobs on this account: "recent account payments have failed or your spending limit needs to be increased". No PR can pass its checks until that is fixed, and nothing merges without them. All of these pass typecheck, lint and tests locally, and together (275 tests, no conflicts).
-
-Merge in this order with `scripts/merge <n>`. #32, #34 and #38 are stacked: each sits on the one before it, and GitHub points it at `main` once that one is merged.
+Two independent reviews of the v1 code found 24 problems, and I found a key leak. All are fixed, each with a test that fails on the old code. `node eval/recheck.ts` re-checks the 20 eval scripts with the stricter rules: nothing flagged.
 
 | PR  | What                                                                                          |
 | --- | --------------------------------------------------------------------------------------------- |
@@ -20,7 +18,7 @@ Merge in this order with `scripts/merge <n>`. #32, #34 and #38 are stacked: each
 | #42 | Usable scripts are never thrown away; fewer invented numbers and names get through            |
 | #44 | Correct line labels and function names; no text collisions or diagram overlaps                |
 
-Where these came from: two independent reviews of the v1 code found 24 problems, and I found the key leak. Each fix has a test that fails on the old code. `node eval/recheck.ts` re-checks the 20 eval scripts with the stricter rules: nothing flagged.
+GitHub Actions had stopped starting jobs on this account ("recent account payments have failed or your spending limit needs to be increased"). Making the repository public fixed it, because standard runners are free for public repositories. Private repositories on the account, such as `diffcast-demo`, may still be blocked.
 
 ## Definition of done
 
@@ -32,7 +30,7 @@ Where these came from: two independent reviews of the v1 code found 24 problems,
 | Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                           |
 | GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). Not yet seen by eye in a signed-in browser |
 | Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                        |
-| Tests pass                                | yes             | 171 on `main`; 275 with the PRs above                                                       |
+| Tests pass                                | yes             | 275 unit and end-to-end tests in CI                                                         |
 
 ## Not done
 
@@ -42,7 +40,8 @@ Where these came from: two independent reviews of the v1 code found 24 problems,
 
 ## Risks
 
-- **Actions is blocked by billing**, so none of the fixes above has run on GitHub's runners. Cancelling a real run (#34) and the shared cache (#38) are only tested locally and against GitHub's docs.
+- **Untested on GitHub:** cancelling a real run (#34) and the shared model cache (#38) are only tested locally and against GitHub's docs.
+- **Chinese and Japanese code on the runner.** GitHub's Ubuntu runner seems to have no font for them (they measure narrower there than on Windows), so they may show as boxes. Positions are measured, so nothing overlaps.
 - **The API path is untested live.** One bug there (a schema Claude rejects) was found only by looking at the request. There may be another.
 - **The voice has not been judged by a person.** A speech recognizer understands it (1.3% of characters misheard), which says nothing about how pleasant it is.
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.
@@ -54,7 +53,7 @@ Where these came from: two independent reviews of the v1 code found 24 problems,
 
 ## What Ezra must do
 
-1. **Fix GitHub billing** (Settings → Billing and plans): a failed payment or a spending limit. Then re-run the failed checks on the PRs above and merge them in order.
+1. **Fix the payment on your GitHub account** (Settings → Billing and plans) if you want Actions in private repositories, such as `diffcast-demo`.
 2. **Pick the name.** `diffcast` is taken on npm by a dead tool with the same idea. Nothing needs npm, so keeping it is possible.
 3. **Add an API key**: a repository secret `ANTHROPIC_API_KEY` from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), or `GOOGLE_GENERATIVE_AI_API_KEY` from https://aistudio.google.com/apikey (free tier). Then label any PR `diffcast`. This is the last real test.
 4. **Watch and listen** to the videos on [demo PR #3](https://github.com/EzraBuild/diffcast-demo/pull/3). Is the voice good enough? Does the GIF show in the comment?
