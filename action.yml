@@ -86,8 +86,12 @@ runs:
       working-directory: ${{ github.action_path }}
       run: npx --yes pnpm@10.34.5 install --frozen-lockfile --prod
 
+    # Restored on every run. Saved only from the default branch (a /diffcast comment runs
+    # there): a cache saved by a PR belongs to that PR, so each one would store its own
+    # 300 MB copy and push the repository's other caches out.
     - name: Restore speech model
-      uses: actions/cache@v6
+      id: model
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/diffcast/models
         key: diffcast-kokoro-fp32-v1
@@ -115,6 +119,16 @@ runs:
         DIFFCAST_SCRIPT_FILE: ${{ inputs.script-file }}
       # exec: on cancel the runner signals this shell, so Node must be the shell.
       run: exec node "$GITHUB_ACTION_PATH/src/main.ts"
+
+    - name: Save speech model
+      if: >-
+        always() && steps.model.outputs.cache-hit != 'true'
+        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/diffcast/models
+        key: diffcast-kokoro-fp32-v1
 
     # Runs after the script because artifact credentials are not available to it.
     - name: Keep the video with the workflow run

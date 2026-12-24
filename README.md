@@ -21,7 +21,7 @@ Diffcast reads a pull request and makes a narrated video: what changed, why, how
 3. Create a label called `diffcast`.
 4. Add the label to a pull request, or comment `/diffcast` on it.
 
-The first run downloads the voice model (326 MB) and caches it.
+The voice model (326 MB) is downloaded when it isn't cached, which adds about 15 seconds. It is cached by runs on the default branch, such as a `/diffcast` comment. Runs on a PR use that copy but don't save their own, because each PR would keep a separate 300 MB copy and push your other caches out.
 
 > **Gemini's free tier and private code:** Google says content sent on the free tier may be used to improve its products. Use a paid Gemini key, or Claude, for private repositories.
 

@@ -245,6 +245,21 @@ describe("classifyShape", () => {
   });
 });
 
+describe("linkedIssue on hostile text", () => {
+  it("stays fast on long runs of spaces", () => {
+    const body = `fix${" ".repeat(65_000)}x fixes${" ".repeat(30_000)}`;
+    const t0 = performance.now();
+    expect(linkedIssue(body, "acme", "api")).toBeUndefined();
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
+
+  it("still reads the usual forms", () => {
+    for (const s of ["Fixes #3", "fixes: #3", "Closes  #3", "resolves : #3"])
+      expect(linkedIssue(s, "acme", "api")?.number, s).toBe(3);
+    expect(linkedIssue("fix#3", "acme", "api")).toBeUndefined();
+  });
+});
+
 describe("linkedIssue", () => {
   it("reads #N, owner/repo#N and full URLs", () => {
     const me = { owner: "acme", repo: "api" };

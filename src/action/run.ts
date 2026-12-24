@@ -5,7 +5,7 @@ import { gatherContext } from "../context/github.ts";
 import type { PullRequestContext } from "../context/types.ts";
 import { makeVideo, type VideoInput, type VideoResult } from "../pipeline.ts";
 import { capturePreview } from "../preview/capture.ts";
-import { attach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
+import { attach, canAttach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
 import { failedVideoBody, type Media, textOnlyBody, videoBody } from "../publish/body.ts";
 import { publishToRef } from "../publish/ref.ts";
 import { generateScript } from "../script/generate.ts";
@@ -72,7 +72,10 @@ async function store(r: RunInput, ctx: PullRequestContext, video: VideoResult) {
   const media: Media = {};
   const notes: string[] = [];
   if (r.runUrl) media.run = r.runUrl;
-  if (r.inputs.uploadToken) {
+  if (r.inputs.uploadToken && !canAttach()) {
+    r.warn("upload-token only works on github.com, so the video is stored without a player.");
+    notes.push("the inline player only works on github.com");
+  } else if (r.inputs.uploadToken) {
     try {
       if (video.videoBytes > FREE_VIDEO_LIMIT)
         r.warn("The video is over 10 MB, which GitHub refuses on free plans.");
