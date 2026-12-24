@@ -7,6 +7,7 @@ import { resolveTrigger } from "./action/event.ts";
 import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
 import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
+import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
 
@@ -33,7 +34,10 @@ async function fail(inputs: Inputs, comment: StatusComment, err: unknown): Promi
   const log = runUrl();
   core.setOutput("status", "failed");
   try {
-    await comment.status(`Could not make a video: ${message(err)}${log ? ` ([log](${log}))` : ""}`);
+    // Without the PR's comments, writing one could add a second Diffcast comment.
+    if (!comment.loaded) await comment.load();
+    const why = safeText(message(err)).slice(0, 500);
+    await comment.status(`Could not make a video: ${why}${log ? ` ([log](${log}))` : ""}`);
     core.setOutput("comment-url", comment.url ?? "");
   } catch (e) {
     core.error(`Could not update the PR comment either: ${message(e)}`);
@@ -60,7 +64,13 @@ async function main(): Promise<void> {
   if (trigger.requestedBy && !(await canWrite(octokit, owner, repo, trigger.requestedBy)))
     return skip(`${trigger.requestedBy} does not have write access`);
 
-  const comment = new StatusComment(octokit, owner, repo, trigger.pr);
+  const secrets = [
+    inputs.githubToken,
+    inputs.anthropicApiKey,
+    inputs.googleApiKey,
+    inputs.uploadToken,
+  ];
+  const comment = new StatusComment(octokit, owner, repo, trigger.pr, secrets.filter(Boolean));
   try {
     await comment.load();
     const keyProblem = missingKey(inputs);
