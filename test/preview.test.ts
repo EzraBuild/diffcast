@@ -27,12 +27,51 @@ describe("routeOf", () => {
   ])("%s is %s", (file, route) => {
     expect(routeOf(file)).toBe(route);
   });
-  it.each(["app/blog/[slug]/page.tsx", "pages/api/login.ts", "pages/_app.tsx", "src/lib/page.ts"])(
-    "%s has no fixed address",
-    (file) => {
-      expect(routeOf(file)).toBeUndefined();
-    },
-  );
+  it.each([
+    "app/blog/[slug]/page.tsx",
+    "pages/api/login.ts",
+    "pages/_app.tsx",
+    "src/lib/page.ts",
+    "app/components/homepage.tsx",
+    "app/components/landing-page.tsx",
+    "app/_components/page.tsx",
+    "src/routes/widgets/My+page.svelte",
+  ])("%s has no fixed address", (file) => {
+    expect(routeOf(file)).toBeUndefined();
+  });
+
+  it("keeps pages whose names only start like api", () => {
+    expect(routeOf("app/api-docs/page.tsx")).toBe("/api-docs");
+    expect(routeOf("pages/apiary.tsx")).toBe("/apiary");
+  });
+
+  it.each([
+    String.raw`pages/\internal.corp:8443/admin.tsx`,
+    "pages//evil.example/admin.tsx",
+    "app/@evil.example/x/page.tsx",
+    "pages/%2F%2Fevil.example.tsx",
+    "pages/..%2F..%2Fx.tsx",
+  ])("never leaves the deployment for %s", (file) => {
+    const route = routeOf(file);
+    if (route === undefined) return;
+    expect(new URL(route, "https://pr-7.vercel.app").origin).toBe("https://pr-7.vercel.app");
+  });
+});
+
+describe("changedRoute picks real pages", () => {
+  it("prefers a real page over a component named like one", () => {
+    const f = (path: string, additions: number): FileChange => ({
+      path,
+      status: "modified",
+      additions,
+      deletions: 0,
+      language: "tsx",
+      kind: "source",
+      hunks: [],
+    });
+    const files = [f("app/components/homepage.tsx", 90), f("app/pricing/page.tsx", 5)];
+    expect(changedRoute(files)).toBe("/pricing");
+  });
 });
 
 describe("changedRoute", () => {

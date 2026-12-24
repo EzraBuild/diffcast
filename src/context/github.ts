@@ -1,5 +1,5 @@
 import type { Octokit } from "@octokit/rest";
-import { fileKind, languageOf, skipReason } from "./classify.ts";
+import { fileKind, holdsSecret, languageOf, skipReason } from "./classify.ts";
 import { parsePatch, splitHunk } from "./diff.ts";
 import { classifyShape, scoreHunk } from "./rank.ts";
 import type { FileChange, FileStatus, Hunk, PullRequestContext } from "./types.ts";
@@ -51,6 +51,8 @@ export function addAround(hunk: Hunk, fileText: string, rows = AROUND_ROWS): voi
   const all = fileText.split(/\r?\n/);
   const before = all.slice(Math.max(0, first - 1 - rows), first - 1);
   const after = all.slice(last, last + rows);
+  // The diff was checked for secrets, but these rows were not.
+  if (holdsSecret([...before, ...after].join("\n"))) return;
   if (before.length || after.length) hunk.around = { before, after };
 }
 
@@ -88,7 +90,9 @@ export async function gatherContext(
       hunks: [],
     };
     if (f.previous_filename) change.previousPath = f.previous_filename;
-    const skip = skipReason(f.filename);
+    const skip =
+      skipReason(f.filename, f.previous_filename) ??
+      (f.patch && holdsSecret(f.patch) ? "sensitive" : undefined);
     if (skip) change.skipped = skip;
     else if (!f.patch) change.skipped = f.additions + f.deletions > 0 ? "too-large" : "no-patch";
     else {

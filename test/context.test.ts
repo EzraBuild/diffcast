@@ -1,6 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import { describe, expect, it } from "vitest";
-import { fileKind, languageOf, skipReason } from "../src/context/classify.ts";
+import { fileKind, holdsSecret, languageOf, skipReason } from "../src/context/classify.ts";
 import { parsePatch, splitHunk } from "../src/context/diff.ts";
 import { formatContext } from "../src/context/format.ts";
 import { gatherContext, linkedIssue } from "../src/context/github.ts";
@@ -94,15 +94,72 @@ describe("skipReason", () => {
   });
 
   it("never shows files that may hold secrets, but keeps the examples", () => {
-    for (const p of [".env", "api/.env.production", "deploy/id_rsa", "certs/server.pem", ".npmrc"])
+    for (const p of [
+      ".env",
+      "api/.env.production",
+      "config/prod.env",
+      ".env-production",
+      ".envrc",
+      "deploy/id_rsa",
+      "keys/id_rsa_prod",
+      "certs/server.pem",
+      "ios/AuthKey_AB12.p8",
+      "putty/private.ppk",
+      ".npmrc",
+      ".htpasswd",
+      "kubeconfig",
+      ".docker/config.json",
+      "config/secrets.yml",
+      "config/credentials.yml",
+      "infra/terraform.tfvars",
+    ])
       expect(skipReason(p), p).toBe("sensitive");
-    for (const p of [".env.example", "src/environment.ts", "src/keys.ts", "src/env.ts"])
+    for (const p of [
+      ".env.example",
+      "config/prod.env.sample",
+      "infra/terraform.tfvars.example",
+      "config/secrets.example.yml",
+      "src/environment.ts",
+      "src/keys.ts",
+      "src/env.ts",
+      "src/secrets.ts",
+      "src/credentials/store.go",
+    ])
       expect(skipReason(p), p).toBeUndefined();
+  });
+
+  it("judges a renamed file by its old name too", () => {
+    expect(skipReason(".env.example", ".env")).toBe("sensitive");
+    expect(skipReason("src/b.ts", "src/a.ts")).toBeUndefined();
   });
 
   it("keeps ordinary source", () => {
     for (const p of ["src/builder.ts", "src/output/index.ts", "lib/distance.py"])
       expect(skipReason(p), p).toBeUndefined();
+  });
+});
+
+describe("holdsSecret", () => {
+  it.each([
+    "-----BEGIN RSA PRIVATE KEY-----",
+    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    '"private_key": "-----BEGIN PRIVATE KEY-----\\nMIIE',
+    "aws_access_key_id = AKIAIOSFODNN7EXAMPLE",
+    `token: "ghp_${"a".repeat(36)}"`,
+    `STRIPE=sk_live_${"4eC39HqLyjWDarjtT1zdp7dc"}`,
+    `ANTHROPIC_API_KEY=sk-ant-api03-${"x".repeat(30)}`,
+    `key = "AIza${"S".repeat(35)}"`,
+  ])("finds %s", (text) => {
+    expect(holdsSecret(text)).toBe(true);
+  });
+
+  it.each([
+    "const key = process.env.STRIPE_SECRET_KEY;",
+    "if (token.startsWith('ghp_')) return 'github';",
+    "sk_test_123 is a placeholder",
+    "-----BEGIN PUBLIC KEY-----",
+  ])("leaves %s alone", (text) => {
+    expect(holdsSecret(text)).toBe(false);
   });
 });
 
@@ -405,6 +462,33 @@ describe("gatherContext", () => {
     const { text } = formatContext(ctx);
     expect(text).not.toContain("hunter2");
     expect(text).toContain(".env [added, +1 -0] (not shown: sensitive)");
+  });
+
+  it("keeps secrets out when a secret file is renamed or a key is pasted into code", async () => {
+    const key = `sk_live_${"4eC39HqLyjWDarjtT1zdp7dc"}`;
+    const gh = fakeGitHub({
+      files: [
+        loginFile,
+        {
+          filename: ".env.example",
+          previous_filename: ".env",
+          status: "renamed",
+          additions: 1,
+          deletions: 1,
+          patch: `@@ -1 +1 @@\n-STRIPE_SECRET=${key}\n+STRIPE_SECRET=`,
+        },
+        {
+          filename: "src/pay.ts",
+          status: "modified",
+          additions: 1,
+          deletions: 0,
+          patch: `@@ -1,1 +1,2 @@\n const a = 1;\n+const stripe = new Stripe("${key}");`,
+        },
+      ],
+    });
+    const ctx = await gatherContext(gh, "acme", "api", 1);
+    expect(ctx.files.map((f) => f.skipped)).toEqual([undefined, "sensitive", "sensitive"]);
+    expect(formatContext(ctx).text).not.toContain(key);
   });
 });
 

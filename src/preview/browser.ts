@@ -83,7 +83,8 @@ export class Browser {
       failed = e;
     });
     const portFile = join(profile, "DevToolsActivePort");
-    for (let i = 0; i < 100; i++) {
+    // A busy runner can take over 10 seconds to start Chrome (seen on GitHub's runners).
+    for (let i = 0; i < 300; i++) {
       if (failed) throw failed;
       if (proc.exitCode !== null) throw new Error(`Chrome stopped (exit ${proc.exitCode})`);
       const port = existsSync(portFile) ? (await readFile(portFile, "utf8")).split("\n")[0] : "";
@@ -105,7 +106,7 @@ export class Browser {
       await sleep(100);
     }
     proc.kill();
-    throw new Error("Chrome did not start within 10 seconds");
+    throw new Error("Chrome did not start within 30 seconds");
   }
 
   private send<T>(method: string, params: object = {}): Promise<T> {
