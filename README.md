@@ -89,7 +89,7 @@ In a private repository only people with access can open the media.
 
 - Diffcast never checks out or runs the pull request's code. It reads the diff through GitHub's API.
 - It refuses `pull_request_target`. That event hands your secrets to workflows triggered by strangers' forks, and one careless checkout there can leak them.
-- `.env` files, private keys and similar files are never sent to the AI provider or shown.
+- `.env` files, private keys and similar files are never sent to the AI provider or shown, even when renamed. Neither is any file whose diff holds a private key or a token in a well-known format (GitHub, AWS, Stripe, Slack, Anthropic, OpenAI, Google), nor surrounding code that holds one.
 - The text of a pull request is treated as untrusted: the model is told never to follow instructions in it, generated text can't ping people or add links, and claims it can't back up are cut.
 - The page scene opens your preview deployment in a throwaway browser with no access to the workflow's secrets.
 
