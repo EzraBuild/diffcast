@@ -9,6 +9,7 @@ import { type Inputs, missingKey, readInputs } from "./action/inputs.ts";
 import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
 import { onStop } from "./action/stop.ts";
+import { jobSummary } from "./action/summary.ts";
 import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
@@ -109,6 +110,7 @@ async function main(): Promise<void> {
       core.setOutput("video-path", outcome.video.videoPath);
       core.setOutput("gif-path", outcome.video.gifPath);
     }
+    await core.summary.addRaw(jobSummary(outcome, comment.url)).write();
     if (outcome.error) {
       if (inputs.failOnError) core.setFailed(outcome.error);
       else core.error(`Diffcast could not make a video: ${outcome.error}`);

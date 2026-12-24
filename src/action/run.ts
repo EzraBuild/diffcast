@@ -43,6 +43,8 @@ export interface RunInput {
 
 export interface Outcome {
   status: "done" | "text-only" | "failed" | "reused";
+  /** Seconds each step took, in order, for the job summary. */
+  steps: Record<string, number>;
   video?: VideoResult;
   error?: string;
 }
@@ -110,9 +112,20 @@ async function store(r: RunInput, ctx: PullRequestContext, video: VideoResult) {
 /** One full run for a PR: read it, write the script, make the video, post it. */
 export async function run(r: RunInput): Promise<Outcome> {
   const { comment, inputs } = r;
+  const steps: Record<string, number> = {};
+  const timed = async <T>(name: string, work: () => Promise<T>): Promise<T> => {
+    const t0 = performance.now();
+    try {
+      return await work();
+    } finally {
+      steps[name] = Number(((performance.now() - t0) / 1000).toFixed(1));
+    }
+  };
   await comment.status("Reading the pull request. This comment updates when the video is ready.");
   const opts = r.runId ? { ownRunId: r.runId } : {};
-  const ctx = await gatherContext(r.octokit, r.owner, r.repo, r.pr, opts);
+  const ctx = await timed("Read the pull request", () =>
+    gatherContext(r.octokit, r.owner, r.repo, r.pr, opts),
+  );
   r.log(
     `PR #${ctx.number}: ${ctx.shape}, ${ctx.files.length} files, +${ctx.additions} -${ctx.deletions}`,
   );
@@ -121,7 +134,7 @@ export async function run(r: RunInput): Promise<Outcome> {
   const text = textOnlyBody(ctx);
   if (text) {
     await comment.publish(text);
-    return { status: "text-only" };
+    return { status: "text-only", steps };
   }
 
   const sha = `\`${ctx.headSha.slice(0, 7)}\``;
@@ -135,7 +148,7 @@ export async function run(r: RunInput): Promise<Outcome> {
     await comment.status(
       `No code changes since this video was made, so it still applies to ${sha}. Comment \`${inputs.command}\` to make a new one.`,
     );
-    return { status: "reused" };
+    return { status: "reused", steps };
   }
   await comment.status(`Writing the script for ${sha}.`);
   // Neither needs the script, so both run while the AI writes it.
@@ -147,7 +160,7 @@ export async function run(r: RunInput): Promise<Outcome> {
   const voices = r.voices ?? warmFirst(voicesFor(inputs, r.log));
   let written: Awaited<ReturnType<typeof writeScript>>;
   try {
-    written = await writeScript(r, ctx);
+    written = await timed("Write and check the script", () => writeScript(r, ctx));
   } catch (err) {
     stopPreview.abort();
     await previewing;
@@ -156,7 +169,7 @@ export async function run(r: RunInput): Promise<Outcome> {
   const { script, shown, by } = written;
 
   await comment.status(`Recording and drawing the video for ${sha}. This takes a minute or two.`);
-  const preview = await previewing;
+  const preview = await timed("Finish the preview", () => previewing);
   let video: VideoResult;
   try {
     const make = r.render ?? makeVideo;
@@ -173,10 +186,12 @@ export async function run(r: RunInput): Promise<Outcome> {
   } catch (err) {
     // The script already passed its checks, so the reader still gets the walkthrough.
     await comment.publish(failedVideoBody(script, message(err), r.runUrl));
-    return { status: "failed", error: message(err) };
+    return { status: "failed", error: message(err), steps };
   }
+  for (const [name, seconds] of Object.entries(video.timings))
+    steps[name[0]?.toUpperCase() + name.slice(1)] = seconds;
 
-  const { media, notes } = await store(r, ctx, video);
+  const { media, notes } = await timed("Store the video", () => store(r, ctx, video));
   if (video.silent) {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
@@ -185,20 +200,22 @@ export async function run(r: RunInput): Promise<Outcome> {
     r.warn(`The free voice read this video: ${video.voiceChanged}`);
     notes.push(`read by the free voice, because ${video.voiceChanged}`);
   }
-  await comment.publish(
-    videoBody({
-      ctx,
-      script,
-      chapters: video.chapters,
-      duration: video.duration,
-      videoBytes: video.videoBytes,
-      media,
-      model: by,
-      version: VERSION,
-      command: inputs.command,
-      notes,
-      fingerprint: print,
-    }),
+  await timed("Post the comment", () =>
+    comment.publish(
+      videoBody({
+        ctx,
+        script,
+        chapters: video.chapters,
+        duration: video.duration,
+        videoBytes: video.videoBytes,
+        media,
+        model: by,
+        version: VERSION,
+        command: inputs.command,
+        notes,
+        fingerprint: print,
+      }),
+    ),
   );
-  return { status: "done", video };
+  return { status: "done", video, steps };
 }
