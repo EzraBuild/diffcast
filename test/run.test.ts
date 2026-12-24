@@ -209,6 +209,12 @@ describe("run", () => {
     expect(t.last()).toContain("captions only");
   });
 
+  it("says why the paid voice was not used", async () => {
+    const t = setup();
+    await run({ ...t.base, render: async () => video({ voiceChanged: "the key was rejected" }) });
+    expect(t.last()).toContain("read by the free voice, because the key was rejected");
+  });
+
   it("passes on a model failure, so the caller can explain it", async () => {
     const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
     const model: ScriptModel = {

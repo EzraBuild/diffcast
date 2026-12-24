@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { InputError, missingKey, readInputs } from "../src/action/inputs.ts";
 
@@ -34,6 +35,20 @@ describe("readInputs", () => {
     expect(() => readInputs({ ...base, DIFFCAST_PROVIDER: "openai" })).toThrow(InputError);
     expect(() => readInputs({ ...base, DIFFCAST_STORAGE: "dropbox" })).toThrow(InputError);
     expect(() => readInputs({})).toThrow(InputError);
+  });
+});
+
+describe("action.yml", () => {
+  it("passes every input the code reads, and no others", () => {
+    const manifest = readFileSync("action.yml", "utf8");
+    const code = readFileSync("src/action/inputs.ts", "utf8");
+    const passed = [...manifest.matchAll(/DIFFCAST_(\w+): \$\{\{ inputs\.([\w-]+) \}\}/g)];
+    const read = [...code.matchAll(/(?:get\("|env\.DIFFCAST_)(\w+)/g)].map((m) => m[1]);
+    expect(passed.map((m) => m[1]).sort()).toEqual([...new Set(read)].sort());
+    for (const [, env = "", input = ""] of passed) {
+      expect(input.toUpperCase().replaceAll("-", "_")).toBe(env);
+      expect(manifest).toContain(`\n  ${input}:\n`);
+    }
   });
 });
 
