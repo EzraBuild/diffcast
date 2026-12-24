@@ -68,6 +68,7 @@ async function main(): Promise<void> {
     inputs.githubToken,
     inputs.anthropicApiKey,
     inputs.googleApiKey,
+    inputs.elevenlabsApiKey,
     inputs.uploadToken,
   ];
   const comment = new StatusComment(octokit, owner, repo, trigger.pr, secrets.filter(Boolean));
