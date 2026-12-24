@@ -6,7 +6,7 @@ Diffcast reads a pull request and makes a narrated video: what changed, why, how
 
 ![A code scene from a Diffcast video](docs/screenshots/scene-3-code.png)
 
-- **Runs in your CI.** Your code goes to the AI provider you choose, with your key, and nowhere else. There is no Diffcast server.
+- **Runs in your CI.** Your code goes to the AI provider you choose, with your key, and nowhere else. There is no Diffcast server. (A paid voice is optional, and gets only the narration text.)
 - **Checked against the diff.** Every sentence must point to a hunk, the PR text, the linked issue or CI. Names and numbers that aren't in the PR are rejected, and whatever can't be supported is cut. Risks show the file and line they come from.
 - **Measured.** On 20 real pull requests from projects like Django, Rails, React and Redis, a second AI model audited every statement against the full diff: accuracy 4.95 and clarity 4.1 out of 5, with 99.6% of 499 statements fully supported and none wrong. [How we tested](docs/eval/README.md).
 - **Free voice.** Narration runs locally on the runner with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). Captions are burned in.
@@ -35,27 +35,43 @@ The first run downloads the voice model (326 MB) and caches it.
 | PR from a fork (no comment)                                                 | Skipped: GitHub gives these runs no secrets   |
 | Only docs, lockfiles, or binary files changed                               | Posts a short text note instead               |
 | The video can't be made                                                     | Posts the walkthrough as text, with the error |
+| The run is cancelled or times out                                           | The comment says it stopped                   |
 
 A failure never blocks merging unless you set `fail-on-error: true`.
 
 ## Inputs
 
-| Input               | Default                                |                                                                                              |
-| ------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `anthropic-api-key` |                                        | Claude, the default provider                                                                 |
-| `google-api-key`    |                                        | Gemini                                                                                       |
-| `provider`          | whichever key is set                   | `anthropic` or `google`                                                                      |
-| `model`             | `claude-opus-5-5` / `gemini-3.8-flash` | Any model id of that provider                                                                |
-| `voice`             | `af_heart`                             | Any [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) in English |
-| `theme`             | `dark`                                 | `dark` or `light`                                                                            |
-| `preview`           | `true`                                 | Show the changed page next to the live site, if the PR has a Vercel or Netlify preview       |
-| `storage`           | `ref`                                  | `ref` (GIF in the comment) or `artifact` (link to the workflow run)                          |
-| `upload-token`      |                                        | A user token, to show an inline player. See below                                            |
-| `label`, `command`  | `diffcast`, `/diffcast`                | What starts a video                                                                          |
-| `require-label`     | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
-| `fail-on-error`     | `false`                                | Fail the job when there is no video                                                          |
+| Input                                    | Default                                |                                                                                              |
+| ---------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `anthropic-api-key`                      |                                        | Claude, the default provider                                                                 |
+| `google-api-key`                         |                                        | Gemini                                                                                       |
+| `provider`                               | whichever key is set                   | `anthropic` or `google`                                                                      |
+| `model`                                  | `claude-opus-5-5` / `gemini-3.8-flash` | Any model id of that provider                                                                |
+| `voice`                                  | `af_heart`                             | Any [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) in English |
+| `elevenlabs-api-key`, `elevenlabs-voice` |                                        | A paid voice instead of Kokoro. See below                                                    |
+| `theme`                                  | `dark`                                 | `dark` or `light`                                                                            |
+| `preview`                                | `true`                                 | Show the changed page next to the live site, if the PR has a Vercel or Netlify preview       |
+| `storage`                                | `ref`                                  | `ref` (GIF in the comment) or `artifact` (link to the workflow run)                          |
+| `upload-token`                           |                                        | A user token, to show an inline player. See below                                            |
+| `label`, `command`                       | `diffcast`, `/diffcast`                | What starts a video                                                                          |
+| `require-label`                          | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
+| `fail-on-error`                          | `false`                                | Fail the job when there is no video                                                          |
 
 Outputs: `status` (`done`, `skipped`, `text-only` or `failed`), `comment-url`, `video-path`, `gif-path`.
+
+### A paid voice
+
+Kokoro is free and runs on the runner. For a more natural voice, use your own [ElevenLabs](https://elevenlabs.io/app/api/api-keys) account:
+
+```yaml
+elevenlabs-api-key: ${{ secrets.ELEVENLABS_API_KEY }}
+elevenlabs-voice: your-voice-id
+```
+
+- **Pick the voice yourself** and copy its ID from [My Voices](https://elevenlabs.io/app/voice-lab). There is no default, because ElevenLabs retires its built-in voices on December 31, 2026. Voices from the Voice Library need a paid plan.
+- **It costs about $0.07 a video**: around 800 characters at $0.08 per 1,000.
+- **The narration text is sent to ElevenLabs.** It describes your change and names things in your code. The diff itself is not sent.
+- If ElevenLabs fails, the free voice reads the video and the comment says why.
 
 ## Permissions and storage
 
@@ -74,7 +90,7 @@ In a private repository only people with access can open the media.
 
 - Diffcast never checks out or runs the pull request's code. It reads the diff through GitHub's API.
 - It refuses `pull_request_target`. That event hands your secrets to workflows triggered by strangers' forks, and one careless checkout there can leak them.
-- `.env` files, private keys and similar files are never sent to the AI provider or shown.
+- `.env` files, private keys and similar files are never sent to the AI provider or shown, even when renamed. Neither is any file whose diff holds a private key or a token in a well-known format (GitHub, AWS, Stripe, Slack, Anthropic, OpenAI, Google), nor surrounding code that holds one.
 - The text of a pull request is treated as untrusted: the model is told never to follow instructions in it, generated text can't ping people or add links, and claims it can't back up are cut.
 - The page scene opens your preview deployment in a throwaway browser with no access to the workflow's secrets.
 

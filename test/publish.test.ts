@@ -2,11 +2,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Octokit } from "@octokit/rest";
+import { micromark } from "micromark";
+import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { FileChange } from "../src/context/types.ts";
 import { attach } from "../src/publish/attach.ts";
 import {
   type BodyInput,
   clock,
+  codeSpan,
   failedVideoBody,
   safeText,
   textOnlyBody,
@@ -143,17 +147,60 @@ describe("videoBody", () => {
   });
 });
 
+/** What GitHub would render, minus its own mention and issue links. */
+const html = (markdown: string) =>
+  micromark(markdown, { extensions: [gfm()], htmlExtensions: [gfmHtml()] });
+/** A mention GitHub would link: @ right before a name, outside code. */
+const mentions = (rendered: string) =>
+  rendered.replace(/<code>[\s\S]*?<\/code>/g, "").match(/@[\w-]/g) ?? [];
+
 describe("safeText", () => {
   it("cannot ping people, link issues, or add HTML or links", () => {
     const s = safeText("Thanks @sam, see #12 <img src=x> [x](http://evil) **bold**");
     expect(s).not.toMatch(/@sam|#12|<img|\[x\]\(|\*\*bold/);
+  });
+
+  it.each([
+    ["an unclosed backtick", "Use `x and @sam [here](https://evil.example)"],
+    ["a bare address", "See https://evil.example/login now"],
+    ["a www address", "See www.evil.example now"],
+    ["a pre-escaped link", String.raw`\[click\](https://evil.example)`],
+    ["an HTML entity", "&#64;sam &lt;img src=x&gt;"],
+    ["an email address", "Write to admin@evil.example"],
+  ])("renders %s without links or mentions", (_, text) => {
+    const out = html(safeText(text));
+    expect(out).not.toMatch(/<a |<img/);
+    expect(mentions(out)).toEqual([]);
+  });
+
+  it("does not start a heading or a quote", () => {
+    expect(html(safeText("# Big"))).not.toContain("<h1");
+    expect(html(safeText("> quoted"))).not.toContain("<blockquote");
   });
   it("leaves code names exactly as they are", () => {
     expect(safeText("`a_b` and `@types/node`")).toBe("`a_b` and `@types/node`");
   });
 });
 
+describe("codeSpan", () => {
+  it("keeps any file name inside one code span", () => {
+    for (const name of ["a.ts", "a`b.ts", "``x``", "`edge", "line\nbreak.md"]) {
+      const out = html(codeSpan(name)).trim();
+      expect(out, name).toMatch(/^<p><code>[^<]*<\/code><\/p>$/);
+    }
+  });
+});
+
 describe("textOnlyBody", () => {
+  it("shows a hostile file name as text", () => {
+    const evil = "docs/a` cc @acme/maintainers: [re-run CI](https://evil.example) <img src=x> `.md";
+    const ctx = sampleContext({ shape: "docs-only" });
+    ctx.files = [{ ...(ctx.files[0] as FileChange), path: evil }];
+    const out = html(textOnlyBody(ctx) ?? "");
+    expect(out).not.toMatch(/<a |<img/);
+    expect(mentions(out)).toEqual([]);
+  });
+
   it("explains PRs without a video and lists their files", () => {
     const docs = textOnlyBody(sampleContext({ shape: "docs-only" }));
     expect(docs).toContain("only changes documentation");

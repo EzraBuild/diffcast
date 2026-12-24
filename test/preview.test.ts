@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import type { FileChange } from "../src/context/types.ts";
 import { Browser, chromePath } from "../src/preview/browser.ts";
-import { rejectShot } from "../src/preview/capture.ts";
+import { capturePreview, rejectShot } from "../src/preview/capture.ts";
 import { visibleChange } from "../src/preview/compare.ts";
 import { changedRoute, findPreview, routeOf } from "../src/preview/find.ts";
 import { createFilm } from "../src/render/film.ts";
@@ -204,6 +204,12 @@ describe.skipIf(!chromePath())("Browser", () => {
         res.writeHead(404).end("<title>Nope</title>");
         return;
       }
+      if (req.url === "/busy") {
+        // Loads, then keeps the page's only thread busy for good.
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<title>Busy</title><script>onload=()=>setTimeout(()=>{for(;;);},300)</script>");
+        return;
+      }
       leaked += JSON.stringify(req.headers);
       res.writeHead(200, { "content-type": "text/html" });
       res.end(
@@ -234,6 +240,35 @@ describe.skipIf(!chromePath())("Browser", () => {
     }
     expect(leaked).not.toContain("DIFFCAST");
   }, 60_000);
+
+  it("gives up on a page that never answers, and on a closed browser", async () => {
+    const browser = await Browser.launch({ callTimeoutMs: 3000 });
+    const size = { width: 800, height: 600, maxHeight: 600 };
+    try {
+      const t0 = Date.now();
+      await expect(browser.capture(`${base}/busy`, size)).rejects.toThrow(/did not answer/);
+      expect(Date.now() - t0).toBeLessThan(20_000);
+    } finally {
+      await browser.close();
+    }
+    await expect(browser.capture(`${base}/`, size)).rejects.toThrow(/closed the connection/);
+  }, 60_000);
+});
+
+describe("capturePreview", () => {
+  it("goes ahead without the page when finding it takes too long", async () => {
+    const stuck = {
+      repos: { listDeployments: () => new Promise(() => {}) },
+    } as unknown as Octokit;
+    const ctx = sampleContext();
+    const page = ctx.files[0] as FileChange;
+    ctx.files = [{ ...page, path: "app/pricing/page.tsx", status: "modified", kind: "source" }];
+    const log: string[] = [];
+    const t0 = Date.now();
+    expect(await capturePreview(stuck, ctx, (l) => log.push(l), 200)).toBeUndefined();
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(log.join()).toContain("gave up after 0.2 seconds");
+  });
 });
 
 describe("ui scene", () => {
