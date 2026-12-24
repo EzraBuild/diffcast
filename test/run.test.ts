@@ -136,6 +136,20 @@ function setup(
 }
 
 describe("run", () => {
+  it("times each step for the job summary", async () => {
+    const t = setup();
+    const outcome = await run(t.base);
+    expect(Object.keys(outcome.steps)).toEqual(
+      expect.arrayContaining([
+        "Read the pull request",
+        "Write and check the script",
+        "Store the video",
+        "Post the comment",
+      ]),
+    );
+    for (const seconds of Object.values(outcome.steps)) expect(seconds).toBeGreaterThanOrEqual(0);
+  });
+
   it("posts progress, then the video, in one comment", async () => {
     const t = setup();
     expect(await run(t.base)).toMatchObject({ status: "done" });
@@ -155,7 +169,7 @@ describe("run", () => {
   it("answers docs-only PRs in text without calling a model or rendering", async () => {
     const t = setup({ files: DOCS });
     const render = vi.fn();
-    expect(await run({ ...t.base, render })).toEqual({ status: "text-only" });
+    expect(await run({ ...t.base, render })).toMatchObject({ status: "text-only" });
     expect(render).not.toHaveBeenCalled();
     expect(t.last()).toContain("only changes documentation");
   });
@@ -206,7 +220,7 @@ describe("run", () => {
       throw new Error("FFmpeg stopped (exit 1)");
     };
     const out = await run({ ...t.base, render });
-    expect(out).toEqual({ status: "failed", error: "FFmpeg stopped (exit 1)" });
+    expect(out).toMatchObject({ status: "failed", error: "FFmpeg stopped (exit 1)" });
     expect(t.last()).toContain("as text instead");
     expect(t.last()).toContain("The login route asks the limiter");
   });
