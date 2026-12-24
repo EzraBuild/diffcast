@@ -73,6 +73,14 @@ describe("splitHunk", () => {
     expect(parts[1]?.header).toBe("@@ -0,0 +61,60 @@");
   });
 
+  it("names the function only on the first piece, where git found it", () => {
+    const [h] = parsePatch(`@@ -0,0 +1,200 @@ function outer() {\n${file(200)}`);
+    if (!h) throw new Error("no hunk");
+    const parts = splitHunk(h, 60);
+    expect(parts[0]?.header).toMatch(/@@ function outer\(\) \{$/);
+    for (const p of parts.slice(1)) expect(p.header).toMatch(/@@$/);
+  });
+
   it("splits code with no blank lines too, and drops pieces without changes", () => {
     const ctx = Array.from({ length: 70 }, (_, i) => ` same${i}`).join("\n");
     const [h] = parsePatch(`@@ -1,70 +1,71 @@\n${ctx}\n+new`);

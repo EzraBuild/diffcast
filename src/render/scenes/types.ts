@@ -32,7 +32,12 @@ export function sourceLabel(ref: string, shown: PromptContext): string | undefin
   if (named) return named;
   const s = shown.shown.get(ref);
   if (!s) return undefined;
-  const changed = s.rows.find((r) => r.kind !== "ctx") ?? s.rows[0];
-  const line = changed?.newNo ?? changed?.oldNo;
+  // A line in the new file: the first added row, else the nearest row that still exists.
+  // A removed row's number is from the old file, and points at the wrong code.
+  const added = s.rows.find((r) => r.kind === "add");
+  const line =
+    added?.newNo ??
+    s.rows.find((r) => r.newNo !== undefined)?.newNo ??
+    s.rows.find((r) => r.oldNo !== undefined)?.oldNo;
   return line ? `${s.hunk.file}:${line}` : s.hunk.file;
 }

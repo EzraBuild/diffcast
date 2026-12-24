@@ -73,14 +73,16 @@ export function splitHunk(hunk: ParsedHunk, maxRows = 60): ParsedHunk[] {
   const section = HUNK_RE.exec(hunk.header)?.[3] ?? "";
   const pieces: ParsedHunk[] = [];
   let start = 0;
+  // Git names the function the hunk starts in. Later pieces may be in another one, so
+  // only the first keeps the name.
   while (hunk.lines.length - start > maxRows) {
     const next = splitPoint(hunk.lines, start, maxRows);
     const lines = hunk.lines.slice(start, next);
-    pieces.push({ header: headerFor(lines, section), lines });
+    pieces.push({ header: headerFor(lines, start === 0 ? section : ""), lines });
     start = next;
   }
   const rest = hunk.lines.slice(start);
-  pieces.push({ header: headerFor(rest, section), lines: rest });
+  pieces.push({ header: headerFor(rest, start === 0 ? section : ""), lines: rest });
   // A piece with no change in it has nothing to say.
   return pieces.filter((p) => p.lines.some((l) => l.kind !== "ctx"));
 }
