@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 
 /** Path to FFmpeg: $DIFFCAST_FFMPEG, else the ffmpeg-static binary. */
 export function ffmpegPath(): string {
@@ -13,6 +15,18 @@ export function ffmpegPath(): string {
 }
 
 const COMMON = ["-hide_banner", "-loglevel", "error", "-y"];
+
+/** Narration at a steady loudness (EBU R128, -16 LUFS), as AAC. */
+const AUDIO = [
+  "-af",
+  "loudnorm=I=-16:TP=-1.5:LRA=11",
+  "-c:a",
+  "aac",
+  "-b:a",
+  "96k",
+  "-ar",
+  "48000",
+];
 
 /** Starts FFmpeg and resolves when it ends, or rejects with the end of what it printed. */
 function start(args: string[], stdin: "pipe" | "ignore") {
@@ -71,17 +85,7 @@ export class FrameEncoder {
     // Tagged and converted as BT.709, so the near-black and the accent look the same everywhere.
     args.push("-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p");
     args.push("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709");
-    if (o.audioPath)
-      args.push(
-        "-af",
-        "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "96k",
-        "-ar",
-        "48000",
-      );
+    if (o.audioPath) args.push(...AUDIO);
     args.push("-movflags", "+faststart", o.outPath);
     const { proc, done } = start(args, "pipe");
     this.proc = proc;
@@ -93,14 +97,17 @@ export class FrameEncoder {
     proc.stdin?.on("error", () => {});
   }
 
-  /** Writes one frame. The buffer is copied, so the caller may draw over it right away. */
+  /**
+   * Writes one frame. The encoder holds on to the buffer until it is sent, so pass a fresh
+   * one each time, as canvas.data() gives. (Copying it cost 8 MB a frame.)
+   */
   async write(rgba: Buffer): Promise<void> {
     const { stdin } = this.proc;
     if (this.ended || !stdin || stdin.destroyed) {
       await this.done;
       throw new Error("FFmpeg stopped before all frames were written");
     }
-    if (stdin.write(Buffer.from(rgba))) return;
+    if (stdin.write(rgba)) return;
     // once() rejects with EPIPE if FFmpeg just died. Wait for FFmpeg's own error instead.
     await Promise.race([once(stdin, "drain").catch(() => this.done), this.done]);
   }
@@ -109,6 +116,40 @@ export class FrameEncoder {
     this.proc.stdin?.end();
     await this.done;
   }
+}
+
+export interface MuxOptions {
+  /** Video pieces in order, all encoded with the same settings. */
+  segments: string[];
+  outPath: string;
+  audioPath?: string | undefined;
+  chapterFile?: string | undefined;
+}
+
+/**
+ * Joins video pieces without re-encoding them, and adds the narration and the chapters.
+ * Each piece starts with a key frame, which is what lets them join as they are.
+ */
+export async function muxSegments(o: MuxOptions): Promise<void> {
+  const list = `${o.outPath}.segments.txt`;
+  // Absolute: FFmpeg reads relative paths in the list from the list's own folder.
+  const quote = (path: string) => `'${resolve(path).replaceAll("'", "'\\''")}'`;
+  await writeFile(list, `${o.segments.map((s) => `file ${quote(s)}`).join("\n")}\n`);
+  const args = ["-f", "concat", "-safe", "0", "-i", list];
+  let inputs = 1;
+  const map = ["-map", "0:v"];
+  if (o.audioPath) {
+    args.push("-i", o.audioPath);
+    map.push("-map", `${inputs++}:a`);
+  }
+  if (o.chapterFile) {
+    args.push("-f", "ffmetadata", "-i", o.chapterFile);
+    map.push("-map_metadata", String(inputs), "-map_chapters", String(inputs));
+    inputs++;
+  }
+  args.push(...map, "-c:v", "copy");
+  if (o.audioPath) args.push(...AUDIO);
+  await runFfmpeg([...args, "-movflags", "+faststart", o.outPath]);
 }
 
 /** Makes a looping GIF from parts of a video, given as [start, end] in seconds. */

@@ -1,11 +1,10 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
 import type { PromptContext } from "./context/format.ts";
 import type { PullRequestContext } from "./context/types.ts";
 import type { PreviewShots } from "./preview/capture.ts";
-import { encodeGif, FrameEncoder } from "./render/ffmpeg.ts";
-import { createFilm } from "./render/film.ts";
+import { encodeGif, muxSegments } from "./render/ffmpeg.ts";
+import { renderSegments } from "./render/parallel.ts";
 import { withPreview } from "./render/story.ts";
 import { phrase } from "./render/text.ts";
 import { type ThemeName, VIDEO } from "./render/theme.ts";
@@ -119,18 +118,13 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
 
   const videoPath = join(outDir, "diffcast.mp4");
   await timed("render", async () => {
-    const film = await createFilm({ timeline, ctx, shown, theme, preview });
-    const canvas = createCanvas(VIDEO.width, VIDEO.height);
-    const c = canvas.getContext("2d");
     const chapterFile = join(outDir, "chapters.txt");
     await writeFile(chapterFile, ffmetadata(chapters, timeline.duration));
-    const encoder = new FrameEncoder({ ...VIDEO, audioPath, chapterFile, outPath: videoPath });
-    const frames = Math.ceil(film.duration * VIDEO.fps);
-    for (let f = 0; f < frames; f++) {
-      film.draw(c, f / VIDEO.fps);
-      await encoder.write(canvas.data());
-    }
-    await encoder.finish();
+    const frames = Math.ceil(timeline.duration * VIDEO.fps);
+    const film = { timeline, ctx, shown, theme, preview };
+    const segments = await renderSegments(film, frames, outDir);
+    await muxSegments({ segments, audioPath, chapterFile, outPath: videoPath });
+    await Promise.all(segments.map((s) => rm(s, { force: true })));
   });
   const gifPath = join(outDir, "diffcast.gif");
   await timed("gif", () => encodeGif(videoPath, gifPath, previewCuts(timeline)));

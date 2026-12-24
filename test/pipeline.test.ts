@@ -1,11 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import { ffmetadata, makeVideo, previewCuts, type VideoResult } from "../src/pipeline.ts";
-import { encodeGif, FrameEncoder, ffmpegPath, runFfmpeg } from "../src/render/ffmpeg.ts";
+import {
+  encodeGif,
+  FrameEncoder,
+  ffmpegPath,
+  muxSegments,
+  runFfmpeg,
+} from "../src/render/ffmpeg.ts";
+import { renderThreads, splitFrames } from "../src/render/parallel.ts";
 import { buildTimeline, estimateSpeech } from "../src/render/timeline.ts";
 import type { Script } from "../src/script/schema.ts";
 import type { Speaker } from "../src/tts/narrate.ts";
@@ -130,6 +137,27 @@ describe("ffmetadata", () => {
   });
 });
 
+describe("muxSegments", () => {
+  it("joins pieces given by relative paths, as a run in the workspace gives them", async () => {
+    const rel = join("out", `test-mux-${process.pid}`);
+    await mkdir(rel, { recursive: true });
+    try {
+      const pieces = [join(rel, "a b.mp4"), join(rel, "it's.mp4")];
+      for (const outPath of pieces) {
+        const enc = new FrameEncoder({ width: 64, height: 64, fps: 30, outPath });
+        for (let i = 0; i < 15; i++) await enc.write(Buffer.alloc(64 * 64 * 4, 200));
+        await enc.finish();
+      }
+      const outPath = join(rel, "joined.mp4");
+      await muxSegments({ segments: pieces, outPath });
+      const [, s = "0"] = /Duration: 00:00:([\d.]+)/.exec(probe(outPath)) ?? [];
+      expect(Number(s)).toBeCloseTo(1, 1);
+    } finally {
+      await rm(rel, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe("FFmpeg errors", () => {
   it("reports what FFmpeg said instead of crashing on a broken pipe", async () => {
     const outPath = join(dir, "missing-folder", "x.mp4");
@@ -152,5 +180,29 @@ describe("FFmpeg errors", () => {
 
   it("refuses to make an empty GIF", () => {
     expect(() => encodeGif("a.mp4", "b.gif", [])).toThrow(/at least one cut/);
+  });
+});
+
+describe("splitFrames and renderThreads", () => {
+  it("splits frames into stretches that cover each frame once", () => {
+    expect(splitFrames(10, 3)).toEqual([
+      [0, 3],
+      [3, 7],
+      [7, 10],
+    ]);
+    expect(splitFrames(2, 4)).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+    const sizes = splitFrames(1613, 2).map(([a, b]) => b - a);
+    expect(sizes.reduce((x, y) => x + y)).toBe(1613);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+  });
+
+  it("follows DIFFCAST_RENDER_THREADS, and uses at most 2 by default", () => {
+    process.env.DIFFCAST_RENDER_THREADS = "5";
+    expect(renderThreads()).toBe(5);
+    delete process.env.DIFFCAST_RENDER_THREADS;
+    expect(renderThreads()).toBeLessThanOrEqual(2);
   });
 });
