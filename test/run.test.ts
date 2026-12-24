@@ -125,6 +125,7 @@ function setup(
     log: () => {},
     warn: (w) => warnings.push(w),
     render: async () => video(),
+    voices: [],
   };
   return { base, bodies, warnings, last: () => bodies.at(-1) ?? "" };
 }
@@ -229,6 +230,57 @@ describe("run", () => {
     const t = setup();
     await run({ ...t.base, render: async () => video({ voiceChanged: "the key was rejected" }) });
     expect(t.last()).toContain("read by the free voice, because the key was rejected");
+  });
+
+  it("captures the preview while the script is being written", async () => {
+    const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+    const events: string[] = [];
+    let finish: () => void = () => {};
+    const model: ScriptModel = {
+      name: "m",
+      generate: async () => {
+        // Only the first draft waits; repair turns (if any) answer at once.
+        if (!events.includes("script done")) {
+          events.push("script started");
+          await new Promise<void>((ok) => {
+            finish = ok;
+          });
+          events.push("script done");
+        }
+        return {
+          object: sampleScript(),
+          usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
+        };
+      },
+    };
+    const capture: RunInput["capture"] = async () => {
+      events.push("preview started");
+      setTimeout(() => finish(), 10);
+      return undefined;
+    };
+    // The sample script does not fit this PR, so the run ends with a ScriptError. Only the
+    // order of events matters here.
+    await run({ ...t.base, model, capture }).catch(() => {});
+    expect(events).toContain("script done");
+    expect(events.indexOf("preview started")).toBeLessThan(events.indexOf("script done"));
+  });
+
+  it("stops the preview when the script fails", async () => {
+    const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+    let signal: AbortSignal | undefined;
+    const capture: RunInput["capture"] = async (_o, _c, _l, _d, stop) => {
+      signal = stop;
+      await new Promise((ok) => stop?.addEventListener("abort", ok));
+      return undefined;
+    };
+    const model: ScriptModel = {
+      name: "m",
+      generate: async () => {
+        throw new Error("Anthropic rejected the API key (HTTP 401). Check the secret.");
+      },
+    };
+    await expect(run({ ...t.base, model, capture })).rejects.toThrow(/rejected the API key/);
+    expect(signal?.aborted).toBe(true);
   });
 
   it("passes on a model failure, so the caller can explain it", async () => {

@@ -12,7 +12,7 @@ import { generateScript } from "../script/generate.ts";
 import type { ScriptModel } from "../script/models/types.ts";
 import { Script } from "../script/schema.ts";
 import { validateScript } from "../script/validate.ts";
-import { voicesFor } from "../tts/voices.ts";
+import { type VoiceLoader, voicesFor, warmFirst } from "../tts/voices.ts";
 import { VERSION } from "../version.ts";
 import type { StatusComment } from "./comment.ts";
 import type { Inputs } from "./inputs.ts";
@@ -33,6 +33,8 @@ export interface RunInput {
   warn: (line: string) => void;
   /** For tests. */
   render?: (input: VideoInput) => Promise<VideoResult>;
+  /** For tests. By default the inputs' voices, the first loading at once. */
+  voices?: VoiceLoader[];
   capture?: typeof capturePreview;
 }
 
@@ -121,11 +123,25 @@ export async function run(r: RunInput): Promise<Outcome> {
 
   const sha = `\`${ctx.headSha.slice(0, 7)}\``;
   await comment.status(`Writing the script for ${sha}.`);
-  const { script, shown, by } = await writeScript(r, ctx);
+  // Neither needs the script, so both run while the AI writes it.
+  const capture = r.capture ?? capturePreview;
+  const stopPreview = new AbortController();
+  const previewing = inputs.preview
+    ? capture(r.octokit, ctx, r.log, undefined, stopPreview.signal)
+    : Promise.resolve(undefined);
+  const voices = r.voices ?? warmFirst(voicesFor(inputs, r.log));
+  let written: Awaited<ReturnType<typeof writeScript>>;
+  try {
+    written = await writeScript(r, ctx);
+  } catch (err) {
+    stopPreview.abort();
+    await previewing;
+    throw err;
+  }
+  const { script, shown, by } = written;
 
   await comment.status(`Recording and drawing the video for ${sha}. This takes a minute or two.`);
-  const capture = r.capture ?? capturePreview;
-  const preview = inputs.preview ? await capture(r.octokit, ctx, r.log) : undefined;
+  const preview = await previewing;
   let video: VideoResult;
   try {
     const make = r.render ?? makeVideo;
@@ -134,7 +150,7 @@ export async function run(r: RunInput): Promise<Outcome> {
       shown,
       script,
       outDir: r.outDir,
-      voices: voicesFor(inputs, r.log),
+      voices,
       theme: inputs.theme,
       preview,
       log: r.log,

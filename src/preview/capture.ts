@@ -37,9 +37,11 @@ export async function capturePreview(
   ctx: PullRequestContext,
   log: (line: string) => void,
   deadline = DEADLINE_MS,
+  /** Stops early, for example when the script failed and no video will be made. */
+  stop?: AbortSignal,
 ): Promise<PreviewShots | undefined> {
   const route = changedRoute(ctx.files);
-  if (!route) return undefined;
+  if (!route || stop?.aborted) return undefined;
   const opened: { browser?: Browser } = {};
   const giveUp = new AbortController();
   const late = sleep(deadline, undefined, { signal: giveUp.signal }).then(
@@ -49,8 +51,12 @@ export async function capturePreview(
     },
     () => undefined,
   );
+  const stopped = new Promise<undefined>((resolve) => {
+    stop?.addEventListener("abort", () => resolve(undefined), { once: true });
+    giveUp.signal.addEventListener("abort", () => resolve(undefined), { once: true });
+  });
   try {
-    return await Promise.race([shootBoth(octokit, ctx, route, log, opened), late]);
+    return await Promise.race([shootBoth(octokit, ctx, route, log, opened), late, stopped]);
   } finally {
     giveUp.abort();
     // Closing Chrome also ends any call still waiting on it.
