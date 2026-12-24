@@ -15,7 +15,8 @@ import type { ThemeName } from "../src/render/theme.ts";
 import { generateScript } from "../src/script/generate.ts";
 import { Script } from "../src/script/schema.ts";
 import { validateScript } from "../src/script/validate.ts";
-import { localModel, localOctokit, parseSpec } from "./script.ts";
+import { voicesFor } from "../src/tts/voices.ts";
+import { localInputs, localModel, localOctokit, parseSpec } from "./script.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -41,12 +42,14 @@ const res = await makeVideo({
   shown,
   script,
   outDir: values.out,
+  voices: voicesFor(localInputs(), console.log),
   theme: values.theme as ThemeName,
   log: console.log,
 });
 const mb = (n: number) => `${(n / 1e6).toFixed(2)} MB`;
 console.log(`${res.videoPath}: ${res.duration.toFixed(1)} s, ${mb(res.videoBytes)}`);
 console.log(`${res.gifPath}: ${mb(res.gifBytes)}`);
+if (res.voiceChanged) console.warn(`Read by the free voice: ${res.voiceChanged}`);
 if (res.silent) {
   console.error(`No voice: ${res.silent}`);
   process.exitCode = 1;

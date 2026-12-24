@@ -44,7 +44,15 @@ export async function generateScript(
   let best: { script: Script; problems: Problem[] } | undefined;
   let previous: { output: unknown; feedback: string } | undefined;
   for (let turn = 1; turn <= maxTurns; turn++) {
-    const res = await model.generate(previous ? { ...base, previous } : base);
+    let res: Awaited<ReturnType<ScriptModel["generate"]>>;
+    try {
+      res = await model.generate(previous ? { ...base, previous } : base);
+    } catch (err) {
+      // A failed repair turn (rate limit, timeout) still leaves an earlier draft to prune.
+      if (!best) throw err;
+      history.push([`turn ${turn} failed: ${err instanceof Error ? err.message : String(err)}`]);
+      break;
+    }
     usage.inputTokens += res.usage.inputTokens;
     usage.outputTokens += res.usage.outputTokens;
     usage.cachedTokens += res.usage.cachedTokens;
@@ -65,13 +73,19 @@ export async function generateScript(
     previous = { output: res.object, feedback: repairFeedback(messages) };
   }
 
-  const pruned = best && pruneScript(best.script, best.problems);
-  if (best && pruned) {
-    const left = validateScript(pruned, ctx, prompt);
-    if (left.length === 0) {
-      const cut = best.problems.map((p) => p.message);
-      return { script: pruned, prompt, turns: maxTurns, usage, history, cut };
+  // Cut what still fails. Cutting can leave new gaps (a code scene whose only citing
+  // sentence went), so repeat until nothing changes.
+  if (best) {
+    const cut = best.problems.map((p) => p.message);
+    let script: Script | undefined = best.script;
+    let problems = best.problems;
+    for (let round = 0; script && problems.length && round < 5; round++) {
+      script = pruneScript(script, problems);
+      problems = script ? validateScript(script, ctx, prompt) : problems;
+      if (script) cut.push(...problems.map((p) => p.message));
     }
+    if (script && problems.length === 0)
+      return { script, prompt, turns: history.length, usage, history, cut: [...new Set(cut)] };
   }
   throw new ScriptError(best?.problems.map((p) => p.message) ?? history.at(-1) ?? []);
 }

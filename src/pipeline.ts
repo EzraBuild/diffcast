@@ -12,7 +12,8 @@ import { type ThemeName, VIDEO } from "./render/theme.ts";
 import { buildTimeline, estimateSpeech, type Timeline } from "./render/timeline.ts";
 import type { Script } from "./script/schema.ts";
 import { Kokoro } from "./tts/kokoro.ts";
-import { mixTrack, type Narration, narrate, type Speaker } from "./tts/narrate.ts";
+import { mixTrack, type Narration, narrate } from "./tts/narrate.ts";
+import type { VoiceLoader } from "./tts/voices.ts";
 import { writeWav } from "./tts/wav.ts";
 
 export interface Chapter {
@@ -31,6 +32,8 @@ export interface VideoResult {
   chapters: Chapter[];
   /** Set when the video has no voice, with the reason. */
   silent?: string;
+  /** Set when the first voice failed and another one read the script, with the reason. */
+  voiceChanged?: string;
   /** Seconds spent in each step. */
   timings: Record<string, number>;
 }
@@ -40,13 +43,15 @@ export interface VideoInput {
   shown: PromptContext;
   script: Script;
   outDir: string;
-  voice?: string;
+  /**
+   * Voices to try in order, the free local one by default. Each reads the whole script, so
+   * a video never mixes two.
+   */
+  voices?: VoiceLoader[];
   theme?: ThemeName;
   /** Screenshots for a before/after scene. */
   preview?: PreviewShots | undefined;
   log?: (line: string) => void;
-  /** Replaces Kokoro, for tests. */
-  loadSpeaker?: () => Promise<Speaker>;
 }
 
 export const chaptersOf = (timeline: Timeline): Chapter[] =>
@@ -77,9 +82,9 @@ export function previewCuts(timeline: Timeline): Array<[number, number]> {
 
 /** Speaks the script, draws every frame, and writes the MP4 and its GIF preview. */
 export async function makeVideo(input: VideoInput): Promise<VideoResult> {
-  const { ctx, shown, outDir, voice, theme, preview, log = () => {} } = input;
+  const { ctx, shown, outDir, theme, preview, log = () => {} } = input;
   const script = withPreview(input.script, preview);
-  const load = input.loadSpeaker ?? (() => Kokoro.load(voice));
+  const voices = input.voices ?? [() => Kokoro.load()];
   const timings: Record<string, number> = {};
   const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
     const t0 = performance.now();
@@ -92,13 +97,16 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
 
   // A video with captions and no voice is still useful, so a speech failure is not fatal.
   let narration: Narration | undefined;
-  let silent: string | undefined;
-  try {
-    const speaker = await timed("load voice", load);
-    narration = await timed("speak", () => narrate(script, speaker));
-  } catch (err) {
-    silent = err instanceof Error ? err.message : String(err);
-    log(`No voice: ${silent}`);
+  const failures: string[] = [];
+  for (const load of voices) {
+    try {
+      const speaker = await timed("load voice", load);
+      narration = await timed("speak", () => narrate(script, speaker));
+      break;
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : String(err));
+      log(`Voice failed: ${failures.at(-1)}`);
+    }
   }
 
   const timeline = buildTimeline(script, narration?.seconds ?? estimateSpeech(script));
@@ -136,7 +144,7 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
     chapters,
     timings,
   };
-  if (silent) result.silent = silent;
+  if (failures.length) result[narration ? "voiceChanged" : "silent"] = failures.join("; ");
   return result;
 }
 

@@ -178,6 +178,22 @@ describe("run", () => {
     expect(t.warnings.join()).toContain("No inline player");
   });
 
+  it("does not send the upload token anywhere on GitHub Enterprise", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubEnv("GITHUB_SERVER_URL", "https://git.example.com");
+    try {
+      const t = setup({ env: { DIFFCAST_UPLOAD_TOKEN: "gho_abc" } });
+      expect(await run(t.base)).toMatchObject({ status: "done" });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(t.last()).toContain("the inline player only works on github.com");
+      expect(t.last()).toContain("Open the video");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("posts the walkthrough as text when rendering fails", async () => {
     const t = setup();
     const render = async () => {
@@ -207,6 +223,12 @@ describe("run", () => {
     const t = setup();
     await run({ ...t.base, render: async () => video({ silent: "download failed" }) });
     expect(t.last()).toContain("captions only");
+  });
+
+  it("says why the paid voice was not used", async () => {
+    const t = setup();
+    await run({ ...t.base, render: async () => video({ voiceChanged: "the key was rejected" }) });
+    expect(t.last()).toContain("read by the free voice, because the key was rejected");
   });
 
   it("passes on a model failure, so the caller can explain it", async () => {

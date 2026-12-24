@@ -1,5 +1,5 @@
 import type { PromptContext } from "../context/format.ts";
-import type { PullRequestContext } from "../context/types.ts";
+import { fileCount, type PullRequestContext } from "../context/types.ts";
 import type { Scene, Script, Sentence } from "./schema.ts";
 
 export const MIN_WORDS = 50;
@@ -10,7 +10,7 @@ const SOURCES = ["pr", "issue", "commits", "ci"];
 export interface Problem {
   message: string;
   scene?: number;
-  part?: "narration" | "items" | "title" | "subtitle";
+  part?: "narration" | "items" | "title" | "subtitle" | "summary";
   index?: number;
 }
 
@@ -22,9 +22,10 @@ export const narrationWords = (script: Script) =>
 /** Text behind each ref, used to check that names and numbers really appear there. */
 export function refTexts(ctx: PullRequestContext, shown: PromptContext): Map<string, string> {
   const m = new Map<string, string>();
-  const size = `${ctx.files.length} files, +${ctx.additions} -${ctx.deletions}, ${ctx.commits.length} commits`;
+  const size = `${fileCount(ctx)} files, +${ctx.additions} -${ctx.deletions}, ${ctx.commits.length} commits`;
   const files = ctx.files.map((f) => f.path).join("\n");
-  m.set("pr", [ctx.title, ctx.body, size, files].join("\n"));
+  const who = `${ctx.author} ${ctx.headRef} ${ctx.baseRef}`;
+  m.set("pr", [ctx.title, ctx.body, size, who, files].join("\n"));
   if (ctx.linkedIssue) {
     const { number, title, body } = ctx.linkedIssue;
     m.set("issue", `#${number} ${title}\n${body}`);
@@ -47,13 +48,34 @@ export function refTexts(ctx: PullRequestContext, shown: PromptContext): Map<str
 
 const NAMES_OK = /^(GitHub|GitLab|JavaScript|TypeScript|OAuth|macOS|iOS|GraphQL|PostgreSQL|MySQL)$/;
 
-/** Words outside backticks that look like code: camelCase, snake_case, call(). */
+/** A file name such as cache.py: what a voice would say for a file. */
+const FILE_LIKE =
+  /^[\w-]+\.(py|ts|tsx|jsx|go|rs|rb|java|kt|swift|cs|cpp|hpp|php|scala|ex|exs|sql|sh|ya?ml|toml|json|md|proto)$/;
+
+/** Words outside backticks that look like code: camelCase, snake_case, call(), a.py, --flag. */
 function codeLikeWords(text: string): string[] {
   const plain = text.replace(/`[^`]*`/g, " ");
-  const found = plain.match(/[A-Za-z_$][\w$]*(?:\(\))?/g) ?? [];
-  return found.filter(
+  const words = (plain.match(/[A-Za-z_$][\w$]*(?:\(\))?/g) ?? []).filter(
     (w) => (/[a-z][A-Z]/.test(w) || /\w_\w/.test(w) || w.endsWith("()")) && !NAMES_OK.test(w),
   );
+  const files = (plain.match(/[\w-]+\.[a-z]+\b/g) ?? []).filter((w) => FILE_LIKE.test(w));
+  const flags = plain.match(/(?<![\w-])--[a-z][\w-]*/g) ?? [];
+  return [...words, ...files, ...flags];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * True when `name` is in `source` as a whole name: `validate` is not in `invalidateSession`
+ * or `validateSession`, which mean something else. A snake_case prefix counts:
+ * `disable_joins` names the family of `disable_joins_association_scope`.
+ */
+export function hasName(source: string, name: string): boolean {
+  const bare = name.replace(/\(\)$/, "");
+  if (!source.includes(bare)) return false;
+  const start = /^[\w$]/.test(bare) ? "(?<![\\w$])" : "";
+  const end = /[\w$]$/.test(bare) ? "(?![A-Za-z0-9$])" : "";
+  return new RegExp(`${start}${escapeRe(bare)}${end}`).test(source);
 }
 
 const contains = (text: string, n: string) =>
@@ -77,14 +99,22 @@ function checkFacts(text: string, source: string, all: string): string[] {
       : `\`${name}\` does not appear in the PR. Remove it.`;
   for (const m of text.matchAll(/`([^`]+)`/g)) {
     const name = m[1]?.trim() ?? "";
-    if (name && !source.includes(name) && !source.includes(name.replace(/\(\)$/, "")))
-      out.push(missing(name));
+    if (name && !hasName(source, name)) out.push(missing(name));
   }
-  for (const w of codeLikeWords(text)) {
-    if (!source.includes(w.replace(/\(\)$/, ""))) out.push(missing(w));
-  }
+  for (const w of codeLikeWords(text)) if (!hasName(source, w)) out.push(missing(w));
+  out.push(...checkNumbers(text, source));
+  return out;
+}
+
+/**
+ * Every number must be in the source, units included: "300ms" and "10x" are checked as
+ * 300 and 10. Ordinals ("1st") and names with digits ("v2", "h1") are not numbers.
+ */
+function checkNumbers(text: string, source: string, o: { freeCounts?: boolean } = {}): string[] {
   const plain = text.replace(/`[^`]*`/g, " ").replace(/(?<=\d),(?=\d{3}\b)/g, "");
-  for (const m of plain.matchAll(/(?<![\w.])\d+(?:\.\d+)*(?![\w])/g)) {
+  const out: string[] = [];
+  for (const m of plain.matchAll(/(?<![\w.])\d+(?:\.\d+)*(?![\d.]*\d)(?!st\b|nd\b|rd\b|th\b)/g)) {
+    if (o.freeCounts && /^\d$|^10$/.test(m[0])) continue;
     if (!hasNumber(source, m[0])) out.push(`the number ${m[0]} is not in the cited refs`);
   }
   return out;
@@ -124,7 +154,9 @@ export function validateScript(
 ): Problem[] {
   const problems: Problem[] = [];
   const texts = refTexts(ctx, shown);
-  const all = [...texts.values(), shown.text].join("\n");
+  // What the PR says. The prompt's own row numbers and headers are not facts about the PR.
+  const refs = [...texts.values()].join("\n");
+  const all = [refs, shown.text].join("\n");
   const scenes = script.scenes;
   const add = (message: string, at: Omit<Problem, "message"> = {}) =>
     problems.push({ message, ...at });
@@ -137,8 +169,9 @@ export function validateScript(
   const total = narrationWords(script);
   if (total > MAX_WORDS) add(`narration is ${total} words; the limit is ${MAX_WORDS}`);
   if (total < MIN_WORDS) add(`narration is ${total} words; use at least ${MIN_WORDS}`);
-  if (countWords(script.summary) > 60) add("the summary is longer than 60 words");
-  for (const f of checkFacts(script.summary, all, all)) add(`summary: ${f}`);
+  const summary = { part: "summary" } as const;
+  if (countWords(script.summary) > 60) add("the summary is longer than 60 words", summary);
+  for (const f of checkFacts(script.summary, refs, all)) add(`summary: ${f}`, summary);
 
   scenes.forEach((scene, i) => {
     const where = `scene ${i + 1} (${scene.type})`;
@@ -155,10 +188,18 @@ export function validateScript(
         else
           add(`${here}: unknown ref "${r}"${SOURCES.includes(r) ? " (this PR has none)" : ""}`, at);
       }
+      // Test steps may use values of the reviewer's choosing, but what they expect to see
+      // must come from the PR.
       const wrong =
-        scene.type === "test"
-          ? checkInstruction(s.text, all)
-          : checkFacts(s.text, cited.join("\n"), all);
+        scene.type !== "test"
+          ? checkFacts(s.text, cited.join("\n"), all)
+          : part === "narration"
+            ? // "Send 6 requests" is the tester's choice; "expect a 503" is a claim.
+              [
+                ...checkInstruction(s.text, all),
+                ...checkNumbers(s.text, refs, { freeCounts: true }),
+              ]
+            : checkInstruction(s.text, all);
       for (const f of wrong) add(`${here}: ${f}`, at);
       if (part === "narration")
         for (const u of unspeakable(s.text))
@@ -166,11 +207,14 @@ export function validateScript(
     };
 
     if (scene.narration.length === 0) add(`${where}: no narration`, { scene: i });
-    if (scene.narration.length > 3) add(`${where}: more than 3 narration sentences`);
-    if (countWords(scene.title) > 7) add(`${where}: title is longer than 6 words`);
-    if (countWords(scene.subtitle) > 10) add(`${where}: subtitle is longer than 8 words`);
+    for (let j = 3; j < scene.narration.length; j++)
+      add(`${where}: more than 3 narration sentences`, { scene: i, part: "narration", index: j });
+    if (countWords(scene.title) > 7)
+      add(`${where}: title is longer than 6 words`, { scene: i, part: "title" });
+    if (countWords(scene.subtitle) > 10)
+      add(`${where}: subtitle is longer than 8 words`, { scene: i, part: "subtitle" });
     for (const part of ["title", "subtitle"] as const)
-      for (const f of checkFacts(scene[part], all, all))
+      for (const f of checkFacts(scene[part], refs, all))
         add(`${where} ${part}: ${f}`, { scene: i, part });
     scene.narration.forEach((s, j) => {
       sentence(s, "narration", j);
@@ -180,9 +224,9 @@ export function validateScript(
     });
 
     if (scene.type === "code") checkCode(scene, shown, where, i, add);
-    else if (scene.type === "diagram") checkDiagram(scene, all, where, i, add);
+    else if (scene.type === "diagram") checkDiagram(scene, refs, all, where, i, add);
     if ((scene.type === "risks" || scene.type === "test") && scene.items.length === 0)
-      add(`${where}: list at least one item`);
+      add(`${where}: list at least one item`, { scene: i });
   });
   return problems;
 }
@@ -204,7 +248,7 @@ function checkCode(scene: Scene, shown: PromptContext, where: string, i: number,
     add(`${where}: the narration must cite ${scene.hunk}, the hunk on screen`, { scene: i });
 }
 
-function checkDiagram(scene: Scene, all: string, where: string, i: number, add: Add) {
+function checkDiagram(scene: Scene, refs: string, all: string, where: string, i: number, add: Add) {
   const at = { scene: i };
   const ids = new Set(scene.nodes.map((n) => n.id));
   if (scene.nodes.length < 2 || scene.nodes.length > 6) add(`${where}: use 2 to 5 boxes`, at);
@@ -216,6 +260,10 @@ function checkDiagram(scene: Scene, all: string, where: string, i: number, add: 
   for (const n of scene.nodes)
     if (!lower.includes(n.label.replaceAll("`", "").toLowerCase()))
       add(`${where}: the box "${n.label}" is not named in the PR`, at);
+  // Arrow labels are drawn on screen, so they are held to the same rule as any text.
+  for (const e of scene.edges)
+    for (const f of checkFacts(e.label ?? "", refs, all))
+      add(`${where}: arrow label "${e.label}": ${f}`, at);
 }
 
 /**
@@ -265,9 +313,18 @@ export function pruneScript(script: Script, problems: Problem[]): Script | undef
       narration: s.narration.filter((_, j) => !bad(i, "narration", j)),
       items: s.items.filter((_, j) => !bad(i, "items", j)),
     };
+    // A list with nothing left, or code that nothing on screen explains, is not shown.
+    if ((s.type === "risks" || s.type === "test") && scene.items.length === 0) return [];
+    if (s.type === "code" && !scene.narration.some((n) => n.refs.includes(s.hunk))) return [];
     return scene.narration.length ? [scene] : [];
   });
-  const pruned = { ...script, scenes };
+  // The summary is rebuilt from the intro, whose sentences passed on their own.
+  const intro = scenes[0]?.type === "intro" ? scenes[0] : undefined;
+  const summary =
+    problems.some((p) => p.part === "summary") && intro
+      ? intro.narration.map((n) => n.text).join(" ")
+      : script.summary;
+  const pruned = { ...script, summary, scenes };
   // Too long: the overview and diagram are the scenes a reviewer misses least.
   for (const type of ["diagram", "overview"] as const)
     if (narrationWords(pruned) > MAX_WORDS)

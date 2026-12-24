@@ -1,4 +1,5 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
+import { fileCount } from "../../context/types.ts";
 import { clamp01, easeOut } from "../frame.ts";
 import { drawMono, drawRich, layoutRich, phrase, type TextStyle } from "../text.ts";
 import { LAYOUT as L } from "../theme.ts";
@@ -24,7 +25,8 @@ export const prepareIntro: PrepareScene = ({ timed, ctx: pr, palette: p }) => {
   const title = phrase(scene.title) || phrase(pr.title);
   const sub = phrase(scene.subtitle);
   const cells = statCells(pr.additions, pr.deletions);
-  const files = `${pr.files.length} ${pr.files.length === 1 ? "file" : "files"}`;
+  const n = fileCount(pr);
+  const files = `${n} ${n === 1 ? "file" : "files"}`;
   let layout: ReturnType<typeof fitHeadline> | undefined;
 
   function fitHeadline(ctx: SKRSContext2D) {
