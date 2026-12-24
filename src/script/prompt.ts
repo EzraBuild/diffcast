@@ -33,7 +33,8 @@ export const TASK = "Write the scene list for this pull request.";
 
 export const wrapContext = (text: string) =>
   // The PR cannot close the tag early and smuggle in text that looks like ours.
-  `<pull_request>\n${text.replaceAll(/<\/?pull_request>/gi, "[tag removed]")}\n</pull_request>`;
+  // toWellFormed: text clipped mid-emoji leaves half a character, which the API rejects.
+  `<pull_request>\n${text.replaceAll(/<\/?pull_request>/gi, "[tag removed]")}\n</pull_request>`.toWellFormed();
 
 export const repairFeedback = (problems: string[]) =>
   `That scene list has these problems:\n${problems.map((p) => `- ${p}`).join("\n")}\n\nReturn the whole corrected scene list. Fix every problem. Remove a claim rather than cite something that does not support it.`;
