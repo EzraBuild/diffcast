@@ -6,6 +6,8 @@ export type Trigger =
       reason: string;
       /** Set for comment commands: the caller must confirm this user has write access. */
       requestedBy?: string;
+      /** Someone asked for this video: make a new one even if the code is unchanged. */
+      fresh?: boolean;
     }
   | { kind: "skip"; reason: string; pr?: number; explain?: string };
 
@@ -119,13 +121,14 @@ export function resolveTrigger(eventName: string, payload: unknown, opts: Trigge
       pr: p.issue.number,
       reason: `${opts.command} from ${login}`,
       requestedBy: login,
+      fresh: true,
     };
   }
 
   if (eventName === "workflow_dispatch") {
     const n = Number((payload as { inputs?: Record<string, string> }).inputs?.pr ?? "");
     return Number.isInteger(n) && n > 0
-      ? { kind: "run", pr: n, reason: "manual run" }
+      ? { kind: "run", pr: n, reason: "manual run", fresh: true }
       : { kind: "skip", reason: "workflow_dispatch needs a `pr` input with the PR number" };
   }
 

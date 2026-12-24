@@ -84,6 +84,19 @@ describe("pull_request", () => {
   });
 });
 
+describe("fresh videos", () => {
+  it("are made when someone asks, and not on an ordinary push", () => {
+    expect(resolveTrigger("issue_comment", comment("/diffcast"), opts)).toMatchObject({
+      fresh: true,
+    });
+    const manual = resolveTrigger("workflow_dispatch", { inputs: { pr: "7" } }, opts);
+    expect(manual).toMatchObject({ kind: "run", fresh: true });
+    const labels = [{ name: "diffcast" }];
+    const push = resolveTrigger("pull_request", pull("synchronize", { labels }), opts);
+    expect(push.kind === "run" && push.fresh).toBeFalsy();
+  });
+});
+
 describe("pull_request_target", () => {
   it("always refuses and says why", () => {
     const t = resolveTrigger("pull_request_target", pull("opened", { labels }), opts);

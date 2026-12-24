@@ -60,7 +60,7 @@ inputs:
 
 outputs:
   status:
-    description: done, skipped, text-only or failed.
+    description: done, reused (no code changed since the last video), skipped, text-only or failed.
     value: ${{ steps.run.outputs.status }}
   comment-url:
     description: URL of the Diffcast comment.

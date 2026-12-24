@@ -69,7 +69,16 @@ export interface BodyInput {
   version: string;
   command: string;
   notes: string[];
+  /** What the video describes, so a later push that changes none of it can keep it. */
+  fingerprint?: string | undefined;
 }
+
+/** Hidden in a finished comment: the fingerprint of what its video describes. */
+export const fingerprintMark = (print: string) => `<!-- diffcast:fingerprint=${print} -->`;
+
+/** The fingerprint a comment's video was made for, if it has one. */
+export const markedFingerprint = (content: string) =>
+  /<!-- diffcast:fingerprint=([0-9a-f]+) -->/.exec(content)?.[1];
 
 /** The finished comment: preview, link, summary and chapters. */
 export function videoBody(b: BodyInput): string {
@@ -105,6 +114,7 @@ export function videoBody(b: BodyInput): string {
     ...b.notes,
   ];
   lines.push(`<sub>${foot.join(" · ")}</sub>`);
+  if (b.fingerprint) lines.push(fingerprintMark(b.fingerprint));
   return lines.join("\n");
 }
 
