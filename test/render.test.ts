@@ -6,7 +6,7 @@ import { dedent, focusCamera, overviewCamera, renderCodePanel } from "../src/ren
 import { createFilm } from "../src/render/film.ts";
 import { registerFonts } from "../src/render/fonts.ts";
 import { focusTimes } from "../src/render/scenes/code.ts";
-import { layoutBoxes, route } from "../src/render/scenes/diagram.ts";
+import { fitLabel, layoutBoxes, route } from "../src/render/scenes/diagram.ts";
 import { statCells } from "../src/render/scenes/intro.ts";
 import { buildTree } from "../src/render/scenes/overview.ts";
 import { sourceLabel } from "../src/render/scenes/types.ts";
@@ -142,6 +142,44 @@ describe("code panel", () => {
     expect(overviewCamera(panel, view).zoom).toBeGreaterThan(0.7);
   });
 
+  it("measures wide characters, so the next word is not drawn over them", () => {
+    const view = { x: 0, y: 0, w: 1598, h: 587 };
+    const ascii = "fail('abcdefghijklm')";
+    const cjk = "fail('用户名不能为空，请重新输入')";
+    const panel = renderCodePanel(
+      [row(ascii, 0), row(cjk, 1)],
+      [[{ text: ascii, color: "#fff" }], [{ text: cjk, color: "#fff" }]],
+      view.w,
+      PALETTES.dark,
+    );
+    // Same number of characters, but not the same width. How wide depends on the fonts
+    // installed (Linux runners may have no Chinese font), so compare with what the
+    // machine measures rather than a fixed number.
+    expect(cjk.length).toBe(ascii.length);
+    ctx2d.font = '400 22px "Geist Mono"';
+    const gap = ctx2d.measureText(cjk).width - ctx2d.measureText(ascii).width;
+    expect(Math.abs(gap)).toBeGreaterThan(5);
+    expect((panel.widths[1] ?? 0) - (panel.widths[0] ?? 0)).toBeCloseTo(gap, 0);
+  });
+
+  it("makes room for line numbers of five digits or more", () => {
+    const view = { x: 0, y: 0, w: 1598, h: 587 };
+    const at = (n: number) => ({ kind: "ctx" as const, text: "x", oldNo: n, newNo: n });
+    const small = renderCodePanel(
+      [at(42)],
+      [[{ text: "x", color: "#fff" }]],
+      view.w,
+      PALETTES.dark,
+    );
+    const big = renderCodePanel(
+      [at(123456)],
+      [[{ text: "x", color: "#fff" }]],
+      view.w,
+      PALETTES.dark,
+    );
+    expect(big.widths[0] ?? 0).toBeGreaterThan(small.widths[0] ?? 0);
+  });
+
   it("zooms out for long lines instead of cutting them", () => {
     const view = { x: 0, y: 0, w: 1598, h: 587 };
     const panel = renderCodePanel([row("x".repeat(120), 0)], [[]], view.w, PALETTES.dark);
@@ -246,6 +284,35 @@ describe("diagram", () => {
     }
   });
 
+  it("takes an arrow that skips a column over the boxes, not through them", () => {
+    const three = ["a", "b", "c"].map((id) => ({ id, label: id }));
+    const chain = [
+      { from: "a", to: "b", label: "" },
+      { from: "b", to: "c", label: "" },
+      { from: "a", to: "c", label: "" },
+    ];
+    const laid = layoutBoxes(three, chain);
+    const [a, , c] = laid;
+    if (!a || !c) throw new Error("no box");
+    const { points, room } = route(a, c, laid);
+    const top = Math.min(...laid.map((x) => x.y));
+    expect(Math.min(...points.map((q) => q[1]))).toBeLessThan(top);
+    expect(room).toBeGreaterThan(300);
+  });
+
+  it("fits arrow labels into the room between boxes", () => {
+    for (const [text, room] of [
+      ["sends the address", 134],
+      ["if it is allowed and the user exists in the database", 134],
+      ["x", 134],
+    ] as const) {
+      const { lines, size } = fitLabel(ctx2d, text, room);
+      expect(lines.length).toBeLessThanOrEqual(2);
+      ctx2d.font = `400 ${size}px "Geist Mono"`;
+      for (const l of lines) expect(ctx2d.measureText(l).width, l).toBeLessThanOrEqual(room);
+    }
+  });
+
   it("copes with loops and boxes nothing points to", () => {
     const loop = [
       { from: "a", to: "b", label: "" },
@@ -302,6 +369,26 @@ describe("film", () => {
 
   it("names the source of a claim", () => {
     expect(sourceLabel("h2", shown)).toBe("src/auth/login.ts:2");
+    // A removed row's number is from the old file: the label uses the new file's.
+    const moved = new Map(shown.shown);
+    const old = shown.shown.get("h2");
+    if (!old) throw new Error("no hunk");
+    moved.set("h2", {
+      ...old,
+      rows: [
+        { kind: "del", text: "a", oldNo: 420 },
+        { kind: "add", text: "b", newNo: 501 },
+      ],
+    });
+    expect(sourceLabel("h2", { ...shown, shown: moved })).toBe("src/auth/login.ts:501");
+    moved.set("h2", {
+      ...old,
+      rows: [
+        { kind: "ctx", text: "a", oldNo: 419, newNo: 500 },
+        { kind: "del", text: "b", oldNo: 420 },
+      ],
+    });
+    expect(sourceLabel("h2", { ...shown, shown: moved })).toBe("src/auth/login.ts:500");
     expect(sourceLabel("pr", shown)).toBe("PR description");
     expect(sourceLabel("h99", shown)).toBeUndefined();
   });
