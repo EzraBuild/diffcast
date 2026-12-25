@@ -21,6 +21,8 @@ export interface Chapter {
   subtitle: string;
   /** Seconds from the start of the video. */
   start: number;
+  /** What the voice says in this chapter, for the transcript. */
+  said?: string;
 }
 
 export interface VideoResult {
@@ -61,6 +63,7 @@ export const chaptersOf = (timeline: Timeline): Chapter[] =>
     title: phrase(s.scene.title).replace(/\.$/, "") || s.scene.type,
     subtitle: s.scene.subtitle,
     start: s.start,
+    said: s.scene.narration.map((n) => n.text).join(" "),
   }));
 
 /**

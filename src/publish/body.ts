@@ -80,7 +80,7 @@ export const fingerprintMark = (print: string) => `<!-- diffcast:fingerprint=${p
 export const markedFingerprint = (content: string) =>
   /<!-- diffcast:fingerprint=([0-9a-f]+) -->/.exec(content)?.[1];
 
-/** The finished comment: preview, link, summary and chapters. */
+/** The finished comment: preview, link, summary, chapters with their transcript. */
 export function videoBody(b: BodyInput): string {
   const { media } = b;
   const lines: string[] = [];
@@ -95,10 +95,12 @@ export function videoBody(b: BodyInput): string {
   else if (media.run)
     lines.push(`**[Get the video from the workflow run](${media.run}#artifacts)** (${size})`);
   lines.push("", safeText(b.script.summary), "");
-  lines.push("<details><summary>Chapters</summary>", "");
+  const transcript = b.chapters.some((c) => c.said?.trim());
+  lines.push(`<details><summary>Chapters${transcript ? " and transcript" : ""}</summary>`, "");
   for (const c of b.chapters) {
     const sub = c.subtitle ? ` ${safeText(c.subtitle)}` : "";
-    lines.push(`- \`${clock(c.start)}\` **${safeText(c.title)}**${sub}`);
+    const said = c.said?.trim() ? `<br>${safeText(c.said)}` : "";
+    lines.push(`- \`${clock(c.start)}\` **${safeText(c.title)}**${sub}${said}`);
   }
   lines.push("", "</details>", "");
   const risks = b.script.scenes.find((s) => s.type === "risks")?.items ?? [];

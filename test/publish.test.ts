@@ -111,6 +111,7 @@ const input = (over: Partial<BodyInput> = {}): BodyInput => ({
     title: s.title,
     subtitle: s.subtitle,
     start: i * 8,
+    said: s.narration.map((n) => n.text).join(" "),
   })),
   duration: 62.4,
   videoBytes: 2_460_000,
@@ -131,6 +132,34 @@ describe("videoBody", () => {
     expect(body).toContain("**[Open the video](https://x/v.mp4)** (1:02, 2.5 MB MP4)");
     expect(body).toContain("- `0:16` **A sliding window** kept in memory");
     expect(body).toContain("for `0123456`");
+  });
+
+  it("puts what the voice says under each chapter", () => {
+    const body = videoBody(input());
+    expect(body).toContain("<summary>Chapters and transcript</summary>");
+    const said =
+      sampleScript()
+        .scenes[2]?.narration.map((n) => n.text)
+        .join(" ") ?? "";
+    expect(said.length).toBeGreaterThan(20);
+    expect(body).toContain(`- \`0:16\` **A sliding window** kept in memory<br>${safeText(said)}`);
+  });
+
+  it("keeps the transcript from pinging people or adding links", () => {
+    const evil = "Thanks @sam, see #12 <img src=x> [x](https://evil.example) www.evil.example";
+    const chapters = [{ title: "Intro", subtitle: "", start: 0, said: evil }];
+    // No media, so any link or image would have come from the transcript.
+    const out = html(videoBody(input({ chapters, media: {} })));
+    expect(out).toContain("Thanks");
+    expect(out).not.toMatch(/<a |<img/);
+    expect(mentions(out)).toEqual([]);
+  });
+
+  it("keeps the plain chapter list when there is no transcript", () => {
+    const chapters = [{ title: "Intro", subtitle: "", start: 0 }];
+    const body = videoBody(input({ chapters }));
+    expect(body).toContain("<summary>Chapters</summary>");
+    expect(body).not.toContain("<br>");
   });
 
   it("uses the inline player when there is one, alone in its paragraph", () => {

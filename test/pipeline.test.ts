@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatContext } from "../src/context/format.ts";
-import { ffmetadata, makeVideo, previewCuts, type VideoResult } from "../src/pipeline.ts";
+import {
+  chaptersOf,
+  ffmetadata,
+  makeVideo,
+  previewCuts,
+  type VideoResult,
+} from "../src/pipeline.ts";
 import {
   encodeGif,
   FrameEncoder,
@@ -13,6 +19,7 @@ import {
   runFfmpeg,
 } from "../src/render/ffmpeg.ts";
 import { renderThreads, splitFrames } from "../src/render/parallel.ts";
+import { withPreview } from "../src/render/story.ts";
 import { buildTimeline, estimateSpeech } from "../src/render/timeline.ts";
 import type { Script } from "../src/script/schema.ts";
 import type { Speaker } from "../src/tts/narrate.ts";
@@ -114,6 +121,20 @@ describe("makeVideo", () => {
     expect(read).toBe(script.scenes.flatMap((x) => x.narration).length);
     expect(probe(res.videoPath)).toContain("Audio:");
   }, 120_000);
+});
+
+describe("chaptersOf", () => {
+  it("gives each chapter what the voice says, the added preview scene included", () => {
+    const shots = { route: "/login", after: Buffer.from("png") };
+    const story = withPreview(sampleScript(), shots);
+    const chapters = chaptersOf(buildTimeline(story, estimateSpeech(story)));
+    expect(chapters.map((c) => c.said)).toEqual(
+      story.scenes.map((s) => s.narration.map((n) => n.text).join(" ")),
+    );
+    expect(chapters.map((c) => c.said)).toContain(
+      "Here is the `/login` page in the preview deployment.",
+    );
+  });
 });
 
 describe("previewCuts", () => {
