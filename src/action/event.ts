@@ -9,7 +9,12 @@ export type Trigger =
       /** Someone asked for this video: make a new one even if the code is unchanged. */
       fresh?: boolean;
     }
-  | { kind: "skip"; reason: string; pr?: number; explain?: string };
+  | { kind: "skip"; reason: string; pr?: number; explain?: string }
+  /**
+   * Load the voice model so the action can save it to the cache. Runs from comments get
+   * read-only caches since June 2026, so a schedule or a manual run has to do it.
+   */
+  | { kind: "warm"; reason: string };
 
 export interface TriggerOptions {
   label: string;
@@ -126,11 +131,16 @@ export function resolveTrigger(eventName: string, payload: unknown, opts: Trigge
   }
 
   if (eventName === "workflow_dispatch") {
-    const n = Number((payload as { inputs?: Record<string, string> }).inputs?.pr ?? "");
+    const raw = ((payload as { inputs?: Record<string, string> }).inputs?.pr ?? "").trim();
+    if (!raw) return { kind: "warm", reason: "manual run without a PR: caching the voice model" };
+    const n = Number(raw);
     return Number.isInteger(n) && n > 0
       ? { kind: "run", pr: n, reason: "manual run", fresh: true }
-      : { kind: "skip", reason: "workflow_dispatch needs a `pr` input with the PR number" };
+      : { kind: "skip", reason: `the \`pr\` input "${raw}" is not a PR number` };
   }
+
+  if (eventName === "schedule")
+    return { kind: "warm", reason: "scheduled run: keeping the voice model cached" };
 
   return { kind: "skip", reason: `${eventName} events are not handled` };
 }

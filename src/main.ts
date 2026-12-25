@@ -10,6 +10,7 @@ import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
 import { onStop } from "./action/stop.ts";
 import { jobSummary } from "./action/summary.ts";
+import { warmVoice } from "./action/warm.ts";
 import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
@@ -30,6 +31,15 @@ async function skip(reason: string, explain?: string): Promise<void> {
   core.setOutput("status", "skipped");
   if (explain) core.notice(explain);
   await core.summary.addHeading("Diffcast", 3).addRaw(`Skipped: ${reason}.`, true).write();
+}
+
+/** Loads the voice model for the cache step that follows. No PR, no comment, no AI call. */
+async function warm(inputs: Inputs): Promise<void> {
+  const { seconds, dir } = await warmVoice(inputs.voice);
+  core.info(`Voice model ready in ${seconds} s (${dir}). The next step saves it to the cache.`);
+  core.setOutput("status", "warmed");
+  const note = `Loaded the voice model in ${seconds} s, for the cache. Videos then skip the 326 MB download.`;
+  await core.summary.addHeading("Diffcast", 3).addRaw(note, true).write();
 }
 
 /**
@@ -65,6 +75,7 @@ async function main(): Promise<void> {
   const trigger = resolveTrigger(eventName, payload, inputs);
   core.info(`Diffcast ${VERSION}: ${eventName} -> ${trigger.kind} (${trigger.reason})`);
   if (trigger.kind === "skip") return skip(trigger.reason, trigger.explain);
+  if (trigger.kind === "warm") return warm(inputs);
 
   // GitHub Enterprise has its own API address, and its token must never go to github.com.
   const baseUrl = process.env.GITHUB_API_URL;

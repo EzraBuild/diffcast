@@ -6,7 +6,8 @@ Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1
 
 - **It works end to end.** `gemini-3-flash-preview` wrote the script in 34 s (2 turns: the checks caught `NaN` cited from the wrong hunk, and the repair fixed it). All 7 sentences were spoken while it wrote, so speech took 0 s after the script, including a fresh voice model download. Render 15.8 s. The whole job took 78 s. The comment has the GIF, the MP4 (0:48, 2.3 MB), the transcript and "What to check".
 - **Gemini was overloaded that day.** The default `gemini-3.8-flash` answered 503 "high demand" or took 52 s for a one-word reply, and Diffcast reported only "did not answer within 120 seconds". `gemini-3.7-flash` took 79 s; `gemini-3-flash-preview` 0.9 s. The demo workflow uses `gemini-3-flash-preview` until that passes.
-- **Fixed in #78:** a model that is overloaded, rate limited or silent for 75 s now gives way to `fallback-model` (for Gemini, `gemini-3.5-flash-lite` by default, which answered in about 1 s while 3.8 took 100 s), and the comment says which model wrote the script and why. A time-out now names the provider's last answer, such as "HTTP 503: This model is currently experiencing high demand". The "GET /user - 403" log line is gone.
+- **Fixed in #78:** a model that is overloaded, rate limited or silent for 75 s now gives way to `fallback-model` (for Gemini, `gemini-3.5-flash-lite` by default, which answered in about 1 s while 3.8 took 100 s), and the comment says which model wrote the script and why. A time-out now names the provider's last answer, such as "HTTP 503: This model is currently experiencing high demand". The "GET /user - 403" log line is gone (#80).
+- **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB. A weekly schedule and "Run workflow" now load the model for the cache (#84).
 
 ## 1.2.0
 

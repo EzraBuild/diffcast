@@ -141,9 +141,16 @@ describe("other events", () => {
       kind: "run",
       pr: 12,
     });
-    for (const pr of ["", "abc", "-1", "1.5"]) {
+    for (const pr of ["abc", "-1", "1.5"]) {
       expect(resolveTrigger("workflow_dispatch", { inputs: { pr } }, opts).kind).toBe("skip");
     }
+  });
+
+  it("caches the voice model on a schedule, or a manual run without a PR", () => {
+    // Comment runs get read-only caches since June 2026, so these keep the model cached.
+    expect(resolveTrigger("schedule", {}, opts).kind).toBe("warm");
+    expect(resolveTrigger("workflow_dispatch", {}, opts).kind).toBe("warm");
+    expect(resolveTrigger("workflow_dispatch", { inputs: { pr: " " } }, opts).kind).toBe("warm");
   });
 
   it("skips anything else", () => {
