@@ -75,6 +75,28 @@ export const CJK_FONT = {
   blob: "5ff7011ee3c76bb800e3c7ed0ed496427c3477de",
 };
 
+/**
+ * Fetches a file, trying 3 times when the server or the network fails, as
+ * raw.githubusercontent.com did with a 503 on 2026-12-25. A 404 is final.
+ */
+async function download(url: string, waitMs: number): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    let problem: Error;
+    try {
+      const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(60_000) });
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+      problem = new Error(`HTTP ${res.status}`);
+      if (res.status < 500 && res.status !== 429) throw problem;
+    } catch (err) {
+      problem = err instanceof Error ? err : new Error(String(err));
+      if (/^HTTP [1-4]/.test(problem.message) && !problem.message.startsWith("HTTP 429"))
+        throw problem;
+    }
+    if (attempt === 3) throw problem;
+    await new Promise((ok) => setTimeout(ok, waitMs * 2 ** (attempt - 1)));
+  }
+}
+
 /** The hash git gives a file, so a download can be checked against GitHub's API. */
 export const gitBlobHash = (data: Uint8Array): string =>
   createHash("sha1").update(`blob ${data.length}\0`).update(data).digest("hex");
@@ -94,7 +116,13 @@ export interface FontsResult {
 export async function cjkFont(
   texts: readonly string[],
   log: (line: string) => void,
-  opts: { dir?: string; source?: typeof CJK_FONT; draws?: (chars: string[]) => boolean } = {},
+  opts: {
+    dir?: string;
+    source?: typeof CJK_FONT;
+    draws?: (chars: string[]) => boolean;
+    /** First wait between tries; it doubles. */
+    retryMs?: number;
+  } = {},
 ): Promise<FontsResult> {
   const chars = cjkChars(texts);
   if (chars.length === 0) return { paths: [] };
@@ -106,9 +134,7 @@ export async function cjkFont(
     const kept = await readFile(path).catch(() => undefined);
     if (kept && gitBlobHash(kept) === source.blob) return { paths: [path] };
     log(`Downloading ${source.file} for ${chars.length} Chinese, Japanese or Korean characters`);
-    const res = await fetch(source.url, { redirect: "error", signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = new Uint8Array(await res.arrayBuffer());
+    const data = await download(source.url, opts.retryMs ?? 1000);
     if (gitBlobHash(data) !== source.blob) throw new Error("the file is not the expected one");
     await mkdir(dir, { recursive: true });
     await writeFile(`${path}.part`, data);

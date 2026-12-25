@@ -54,15 +54,15 @@ jobs:
           {
             echo '### Render benchmark'
             echo '```json'
-            cat out/bench/timings.json
+            cat out/bench/timings.json 2>/dev/null || echo '(not run)'
             echo '```'
             echo '### Speaking while the script is written'
             echo '```json'
-            cat out/bench/early.json
+            cat out/bench/early.json 2>/dev/null || echo '(not run)'
             echo '```'
             echo '### Chinese, Japanese and Korean'
             echo '```json'
-            cat out/bench/cjk.json
+            cat out/bench/cjk.json 2>/dev/null || echo '(not run)'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
