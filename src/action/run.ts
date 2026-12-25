@@ -209,6 +209,10 @@ export async function run(r: RunInput): Promise<Outcome> {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
   }
+  if (video.fontProblem) {
+    r.warn(`Some characters may show as boxes: ${video.fontProblem}`);
+    notes.push("some Chinese, Japanese or Korean characters may show as boxes");
+  }
   if (video.voiceChanged) {
     r.warn(`The free voice read this video: ${video.voiceChanged}`);
     notes.push(`read by the free voice, because ${video.voiceChanged}`);

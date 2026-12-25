@@ -8,6 +8,7 @@ on:
       - "scripts/benchmark.ts"
       - "scripts/make.ts"
       - "scripts/early-bench.ts"
+      - "scripts/cjk-check.ts"
       - "src/script/models/ai-sdk.ts"
       - "test/fixtures/**"
       - "src/render/**"
@@ -43,6 +44,8 @@ jobs:
         run: node scripts/make.ts BurntSushi/ripgrep#3627 test/fixtures/scripts/ripgrep-3627.json --out out/bench/real
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Chinese, Japanese and Korean draw as glyphs, not boxes
+        run: node scripts/cjk-check.ts out/bench
       - name: Speak while the script is written
         run: node scripts/early-bench.ts test/fixtures/scripts/ripgrep-3627.json 200 5 out/bench/early.json
       - name: Summary
@@ -56,6 +59,10 @@ jobs:
             echo '### Speaking while the script is written'
             echo '```json'
             cat out/bench/early.json
+            echo '```'
+            echo '### Chinese, Japanese and Korean'
+            echo '```json'
+            cat out/bench/cjk.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
