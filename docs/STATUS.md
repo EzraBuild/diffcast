@@ -1,8 +1,8 @@
 # Status
 
-Updated 2026-12-25. **Version 1.1.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
 
-## Since 1.1.0 (on `main`, not released yet)
+## 1.2.0
 
 | PR  | What                                                                                              | Measured                                                                                                                                                                                                                 |
 | --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -10,7 +10,7 @@ Updated 2026-12-25. **Version 1.1.0: built, reviewed, public and released as `v1
 | #68 | Chinese, Japanese and Korean text in code, file names and titles draws as glyphs instead of boxes | GitHub's runner has no CJK font: the pinned Noto font downloads in 0.4 to 1 s and draws all 32 sample characters; emoji already drew (`scripts/cjk-check.ts` in the Render benchmark job). Latin text is pixel-identical |
 | #70 | The PR comment has the transcript: each chapter with what the voice says                          | For reviewers who can't hear the video or would rather read. Generated text still can't add mentions, links or HTML (tested through GFM)                                                                                 |
 
-## Since 1.0.0
+## 1.1.0
 
 | PR  | What                                                                  | Measured                                                                                                                       |
 | --- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
