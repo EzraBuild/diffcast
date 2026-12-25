@@ -13,6 +13,7 @@ import { generateScript } from "../script/generate.ts";
 import type { ScriptModel } from "../script/models/types.ts";
 import { Script } from "../script/schema.ts";
 import { validateScript } from "../script/validate.ts";
+import { EarlySpeech } from "../tts/early.ts";
 import { type VoiceLoader, voicesFor, warmFirst } from "../tts/voices.ts";
 import { VERSION } from "../version.ts";
 import type { StatusComment } from "./comment.ts";
@@ -54,6 +55,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 async function writeScript(
   r: RunInput,
   ctx: PullRequestContext,
+  onDraft?: (draft: unknown, done: boolean) => void,
 ): Promise<{ script: Script; shown: PromptContext; by: string }> {
   if (r.inputs.scriptFile) {
     const script = Script.parse(JSON.parse(await readFile(r.inputs.scriptFile, "utf8")));
@@ -63,7 +65,7 @@ async function writeScript(
     return { script, shown, by: "a prepared script" };
   }
   if (!r.model) throw new Error("No model to write the script with");
-  const res = await generateScript(r.model, ctx);
+  const res = await generateScript(r.model, ctx, onDraft ? { onDraft } : {});
   const u = res.usage;
   r.log(
     `script: ${res.turns} turn(s), ${u.inputTokens} tokens in (${u.cachedTokens} cached), ${u.outputTokens} out`,
@@ -157,11 +159,18 @@ export async function run(r: RunInput): Promise<Outcome> {
   const previewing = inputs.preview
     ? capture(r.octokit, ctx, r.log, undefined, stopPreview.signal)
     : Promise.resolve(undefined);
-  const voices = r.voices ?? warmFirst(voicesFor(inputs, r.log));
+  // The free voice speaks finished sentences while the AI writes the rest. The paid one
+  // would bill for sentences the checks may cut, so it waits for the final script.
+  const loaders = r.voices ?? voicesFor(inputs, r.log);
+  const first = loaders[0];
+  const early = first && !first.paid ? new EarlySpeech(first) : undefined;
+  const voices = early ? [early.load, ...loaders.slice(1)] : warmFirst(loaders);
+  const onDraft = early && ((draft: unknown, done: boolean) => early.hint(draft, done));
   let written: Awaited<ReturnType<typeof writeScript>>;
   try {
-    written = await timed("Write and check the script", () => writeScript(r, ctx));
+    written = await timed("Write and check the script", () => writeScript(r, ctx, onDraft));
   } catch (err) {
+    early?.close();
     stopPreview.abort();
     await previewing;
     throw err;
@@ -188,6 +197,10 @@ export async function run(r: RunInput): Promise<Outcome> {
     await comment.publish(failedVideoBody(script, message(err), r.runUrl));
     return { status: "failed", error: message(err), steps };
   }
+  if (early?.reuse.asked)
+    r.log(
+      `speak: ${early.reuse.early} of ${early.reuse.asked} sentences were started while the script was written`,
+    );
   for (const [name, seconds] of Object.entries(video.timings))
     steps[name[0]?.toUpperCase() + name.slice(1)] = seconds;
 

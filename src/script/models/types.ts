@@ -23,7 +23,11 @@ export interface ModelResult {
 export interface ScriptModel {
   /** Shown in the comment, like "claude-opus-5-5". */
   readonly name: string;
-  generate(req: ModelRequest): Promise<ModelResult>;
+  /**
+   * `onPartial` gets the answer as it grows, if the backend streams. Its last sentence may
+   * be cut off mid-word, and nothing in it is checked yet.
+   */
+  generate(req: ModelRequest, onPartial?: (draft: unknown) => void): Promise<ModelResult>;
 }
 
 /** A problem the user can act on: bad key, no credit, rate limit, refusal. */

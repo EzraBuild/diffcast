@@ -112,6 +112,7 @@ pnpm typecheck && pnpm lint && pnpm test
 node scripts/script.ts owner/repo#123      # write and check a script
 node scripts/stills.ts --sample            # one image per scene
 node scripts/benchmark.ts                  # make the sample video and check the budgets
+node scripts/early-bench.ts                # how much speaking during the AI call saves
 ```
 
 Node 24 runs the TypeScript directly, so there is no build step. See [`docs/PROJECT.md`](docs/PROJECT.md) for the brief and [`docs/STATUS.md`](docs/STATUS.md) for progress.
