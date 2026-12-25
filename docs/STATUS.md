@@ -1,6 +1,11 @@
 # Status
 
-Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
+
+## First live run (2026-12-25, demo PR #4, Gemini)
+
+- **It works end to end.** `gemini-3-flash-preview` wrote the script in 34 s (2 turns: the checks caught `NaN` cited from the wrong hunk, and the repair fixed it). All 7 sentences were spoken while it wrote, so speech took 0 s after the script, including a fresh voice model download. Render 15.8 s. The whole job took 78 s. The comment has the GIF, the MP4 (0:48, 2.3 MB), the transcript and "What to check".
+- **Gemini was overloaded that day.** The default `gemini-3.8-flash` answered 503 "high demand" or took 52 s for a one-word reply, and Diffcast reported only "did not answer within 120 seconds". `gemini-3.7-flash` took 79 s; `gemini-3-flash-preview` 0.9 s. The demo workflow uses `gemini-3-flash-preview` until that passes.
 
 ## 1.2.0
 
@@ -56,7 +61,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 
 ## Not done
 
-- A run with the real Claude or Gemini API. The scripts so far were written by the same model through the local `claude` CLI.
+- A run with the real Claude API. Gemini ran live on demo PR #4; Claude's scripts so far came through the local `claude` CLI.
 - A run with a real ElevenLabs key. Its request format was checked against the live service with a fake key.
 - An eval with Gemini, and a new full eval after the stricter checks (the recheck above stands in for it).
 
