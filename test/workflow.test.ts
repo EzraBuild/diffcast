@@ -65,6 +65,13 @@ const CASES: Array<[string, Record<string, unknown>, boolean, boolean]> = [
   ["a member comments /diffcasting", comment("/diffcasting is slow"), false, true],
   ["an outsider comments /diffcast", comment("/diffcast", "CONTRIBUTOR"), false, true],
   ["someone comments something else", comment("LGTM"), false, false],
+  // Keeps the voice model cached: starts the job, never makes a video or cancels one.
+  [
+    "the weekly schedule",
+    { event_name: "schedule", repository: REPO, run_id: 999, event: {} },
+    false,
+    true,
+  ],
 ];
 
 describe.each(["examples/diffcast.yml", ".github/workflows/diffcast.yml"])("%s", (file) => {
@@ -82,7 +89,31 @@ describe.each(["examples/diffcast.yml", ".github/workflows/diffcast.yml"])("%s",
     expect(runs).toBe(starts ? "yes" : "no");
   });
 
+  it("runs on a schedule, which keeps the voice model cached", () => {
+    expect(Object.keys((parse(readFileSync(file, "utf8")) as { on: object }).on)).toContain(
+      "schedule",
+    );
+  });
+
   it("cancels the old video when a new one starts", () => {
     expect(wf.concurrency["cancel-in-progress"]).toBe(true);
+  });
+});
+
+describe("examples/diffcast.yml without a PR", () => {
+  it("starts from Run workflow, to cache the voice model, without cancelling a video", () => {
+    const wf = parse(readFileSync("examples/diffcast.yml", "utf8")) as {
+      concurrency: { group: string };
+      jobs: { diffcast: { if: string } };
+    };
+    const github = {
+      event_name: "workflow_dispatch",
+      repository: REPO,
+      run_id: 999,
+      event: { inputs: {} },
+    };
+    const ctx = { github, inputs: {} };
+    expect(evaluate(wf.concurrency.group, ctx).coerceString()).toBe("diffcast-skip-999");
+    expect(evaluate(`(${wf.jobs.diffcast.if}) && 'yes' || 'no'`, ctx).coerceString()).toBe("yes");
   });
 });

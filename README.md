@@ -23,7 +23,7 @@ Diffcast reads a pull request and makes a narrated video: what changed, why, how
 3. Create a label called `diffcast`.
 4. Add the label to a pull request, or comment `/diffcast` on it.
 
-The voice model (326 MB) is downloaded when it isn't cached, which adds about 15 seconds. It is cached by runs on the default branch, such as a `/diffcast` comment. Runs on a PR use that copy but don't save their own, because each PR would keep a separate 300 MB copy and push your other caches out.
+The voice model (326 MB) is downloaded when it isn't cached, which adds about 15 seconds. To cache it, open the Actions tab once after adding the workflow, pick Diffcast and press **Run workflow**. The example workflow then refreshes it weekly, because GitHub drops caches unused for 7 days. Videos only read the cache: since June 2026 GitHub gives runs started by comments a read-only cache, and a copy saved by one PR would only serve that PR.
 
 > **Gemini's free tier and private code:** Google says content sent on the free tier may be used to improve its products. Use a paid Gemini key, or Claude, for private repositories.
 
@@ -39,6 +39,7 @@ The voice model (326 MB) is downloaded when it isn't cached, which adds about 15
 | Only docs, lockfiles, or binary files changed                               | Posts a short text note instead               |
 | The video can't be made                                                     | Posts the walkthrough as text, with the error |
 | The run is cancelled or times out                                           | The comment says it stopped                   |
+| Weekly, or **Run workflow** on the Actions tab                              | Caches the voice model; no video, no AI call  |
 
 A failure never blocks merging unless you set `fail-on-error: true`.
 
@@ -61,7 +62,7 @@ A failure never blocks merging unless you set `fail-on-error: true`.
 | `require-label`                          | `true`                                 | `false` makes a video for every PR. Also remove the label check from the workflow's `if:`    |
 | `fail-on-error`                          | `false`                                | Fail the job when there is no video                                                          |
 
-Outputs: `status` (`done`, `reused`, `skipped`, `text-only` or `failed`), `comment-url`, `video-path`, `gif-path`.
+Outputs: `status` (`done`, `reused`, `skipped`, `text-only`, `failed`, or `warmed` for a run that only cached the voice model), `comment-url`, `video-path`, `gif-path`.
 
 ### A paid voice
 

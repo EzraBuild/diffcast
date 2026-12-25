@@ -7,6 +7,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   issue_comment:
     types: [created]
+  # Keeps the 326 MB voice model in the Actions cache, so videos don't download it. Runs
+  # from comments can't save caches (GitHub made them read-only in 2026), and GitHub drops
+  # caches unused for 7 days. These runs make no video and call no AI.
+  schedule:
+    - cron: "17 6 * * 1"
   # Runs the Action with a script written elsewhere, to test it without an API key.
   workflow_dispatch:
     inputs:
@@ -49,7 +54,7 @@ jobs:
       github.event_name == 'pull_request' && (github.event.action == 'labeled' && github.event.label.name == 'diffcast'
       || github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'diffcast'))
       || github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/diffcast')
-      || github.event_name == 'workflow_dispatch'
+      || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

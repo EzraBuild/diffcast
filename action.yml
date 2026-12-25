@@ -63,7 +63,7 @@ inputs:
 
 outputs:
   status:
-    description: done, reused (no code changed since the last video), skipped, text-only or failed.
+    description: done, reused (no code changed since the last video), skipped, text-only, failed, or warmed (only cached the voice model).
     value: ${{ steps.run.outputs.status }}
   comment-url:
     description: URL of the Diffcast comment.
@@ -89,9 +89,10 @@ runs:
       working-directory: ${{ github.action_path }}
       run: npx --yes pnpm@10.34.5 install --frozen-lockfile --prod
 
-    # Restored on every run. Saved only from the default branch (a /diffcast comment runs
-    # there): a cache saved by a PR belongs to that PR, so each one would store its own
-    # 300 MB copy and push the repository's other caches out.
+    # Restored on every run. Saved only when it was missing, from a trusted run on the
+    # default branch: a schedule or "Run workflow", which only load the model. Runs started
+    # by comments get a read-only cache since June 2026, and a cache saved by a PR belongs
+    # to that PR, so each one would store its own 300 MB copy.
     - name: Restore speech model
       id: model
       uses: actions/cache/restore@v6
