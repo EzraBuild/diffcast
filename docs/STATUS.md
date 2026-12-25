@@ -1,13 +1,24 @@
 # Status
 
-Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
+Updated 2026-12-25. **Version 1.3.0: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
 
 ## First live run (2026-12-25, demo PR #4, Gemini)
 
 - **It works end to end.** `gemini-3-flash-preview` wrote the script in 34 s (2 turns: the checks caught `NaN` cited from the wrong hunk, and the repair fixed it). All 7 sentences were spoken while it wrote, so speech took 0 s after the script, including a fresh voice model download. Render 15.8 s. The whole job took 78 s. The comment has the GIF, the MP4 (0:48, 2.3 MB), the transcript and "What to check".
-- **Gemini was overloaded that day.** The default `gemini-3.8-flash` answered 503 "high demand" or took 52 s for a one-word reply, and Diffcast reported only "did not answer within 120 seconds". `gemini-3.7-flash` took 79 s; `gemini-3-flash-preview` 0.9 s. The demo workflow uses `gemini-3-flash-preview` until that passes.
-- **Fixed in #78:** a model that is overloaded, rate limited or silent for 75 s now gives way to `fallback-model` (for Gemini, `gemini-3.5-flash-lite` by default, which answered in about 1 s while 3.8 took 100 s), and the comment says which model wrote the script and why. A time-out now names the provider's last answer, such as "HTTP 503: This model is currently experiencing high demand". The "GET /user - 403" log line is gone (#80).
-- **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB. A weekly schedule and "Run workflow" now load the model for the cache (#84).
+- **Gemini was overloaded that day.** The default `gemini-3.8-flash` answered 503 "high demand" or took 52 s for a one-word reply, and Diffcast reported only "did not answer within 120 seconds". `gemini-3.7-flash` took 79 s; `gemini-3-flash-preview` 0.9 s.
+- **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB.
+- **After the 1.3.0 fixes**, on the default model: `gemini-3.8-flash` was still overloaded, `gemini-3.5-flash-lite` took over and wrote the script in 14 s, the voice model came from the cache, 5 of 5 sentences were spoken while it wrote, and the whole job took 57 s. A push with no code change kept the video in 14 s.
+
+## 1.3.0
+
+| PR  | What                                                                                                                                                                                 | Measured                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| #78 | A model that is overloaded or rate limited gives way to `fallback-model` (for Gemini, `gemini-3.5-flash-lite` by default), and the comment says which model wrote the script and why | On the demo, 3.8 answered 503 and the fallback wrote the script in 14 s. Before, the run failed after 120 s with "did not answer"           |
+| #78 | A time-out names the provider's last answer, such as "HTTP 503: This model is currently experiencing high demand"                                                                    | Tested with a stubbed provider                                                                                                              |
+| #80 | A model that sends nothing usable for 75 s gives way too                                                                                                                             | The AI library's own first-chunk timer counts the model's hidden thinking as output, so it never fired; a test fails on the old code        |
+| #80 | No "GET /user - 403" line in the log                                                                                                                                                 | GitHub's Actions token changed shape, and the auth library now calls it an app token                                                        |
+| #82 | The Chinese, Japanese and Korean font download retries twice when the server fails for a moment                                                                                      | One HTTP 503 from GitHub's file server failed a benchmark run                                                                               |
+| #84 | The voice model stays cached: a weekly run, or pressing "Run workflow" once, saves it                                                                                                | Saved 287 MB in 2.3 s; the next video restored it. Comment-started runs can't save caches since June 2026, so every video downloaded 326 MB |
 
 ## 1.2.0
 
@@ -59,7 +70,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 | Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                                      |
 | GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). Not yet seen by eye in a signed-in browser            |
 | Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                                   |
-| Tests pass                                | yes             | 275 unit and end-to-end tests in CI                                                                    |
+| Tests pass                                | yes             | 343 unit and end-to-end tests in CI                                                                    |
 
 ## Not done
 
@@ -69,8 +80,8 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 
 ## Risks
 
-- **Untested on GitHub:** cancelling a real run (#34) and the shared model cache (#38) are only tested locally and against GitHub's docs.
-- **The API path is untested live.** One bug there (a schema Claude rejects) was found only by looking at the request. There may be another.
+- **Untested on GitHub:** cancelling a real run (#34) is only tested locally and against GitHub's docs. The model cache now works on the demo.
+- **Claude's API path is untested live.** Gemini's ran on the demo. One bug on Claude's path (a schema Claude rejects) was found only by looking at the request. There may be another.
 - **The Gemini fallback is a lighter model.** `gemini-3.5-flash-lite` writes simpler scripts than `gemini-3.8-flash`. The same checks apply, and the comment names the model, but its quality hasn't been measured on the eval set.
 - **The voice has not been judged by a person.** A speech recognizer understands it (1.3% of characters misheard), which says nothing about how pleasant it is.
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.
@@ -83,6 +94,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 ## What Ezra must do
 
 1. **Pick the name.** `diffcast` is taken on npm by a dead tool with the same idea. Nothing needs npm, so keeping it is possible.
-2. **Add an API key**: a repository secret `ANTHROPIC_API_KEY` from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), or `GOOGLE_GENERATIVE_AI_API_KEY` from https://aistudio.google.com/apikey (free tier). Then label any PR `diffcast`. This is the last real test.
-3. **Watch and listen** to the videos on [demo PR #3](https://github.com/EzraBuild/diffcast-demo/pull/3). Is the voice good enough? Does the GIF show in the comment?
-4. **Decide about launching**: `docs/launch/README.md` has the steps.
+2. **Test Claude**: add a repository secret `ANTHROPIC_API_KEY` to the demo repo, from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), and comment `/diffcast` on a demo PR. Gemini already ran live.
+3. **Rotate the demo's Gemini key** (`GOOGLE_GENERATIVE_AI_API_KEY`) at https://aistudio.google.com/apikey, as planned.
+4. **Watch and listen** to the videos on [demo PR #4](https://github.com/EzraBuild/diffcast-demo/pull/4). Is the voice good enough? Does the GIF show in the comment?
+5. **Decide about launching**: `docs/launch/README.md` has the steps.
