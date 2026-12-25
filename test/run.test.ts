@@ -245,6 +245,24 @@ describe("run", () => {
     expect(t.last()).toContain("captions only");
   });
 
+  it("says which model wrote the script when the first one gave way", async () => {
+    const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+    const model: ScriptModel = {
+      name: "gemini-3.5-flash-lite",
+      switched: "gemini-3.8-flash was overloaded (HTTP 503)",
+      generate: async () => ({
+        object: sampleScript(),
+        usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
+      }),
+    };
+    // The sample script does not fit this PR, so the run ends with a ScriptError.
+    await run({ ...t.base, model, render: async () => video() }).catch(() => {});
+    const warned = t.warnings.join("\n");
+    expect(warned).toContain(
+      "gemini-3.5-flash-lite wrote the script because gemini-3.8-flash was overloaded (HTTP 503).",
+    );
+  });
+
   it("says when some characters may show as boxes", async () => {
     const t = setup();
     await run({ ...t.base, render: async () => video({ fontProblem: "HTTP 404" }) });

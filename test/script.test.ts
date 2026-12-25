@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import type { PullRequestContext } from "../src/context/types.ts";
 import { generateScript, ScriptError } from "../src/script/generate.ts";
-import { AiSdkModel, anthropicModel, explain, googleModel } from "../src/script/models/ai-sdk.ts";
+import {
+  AiSdkModel,
+  anthropicModel,
+  explain,
+  googleModel,
+  LastAnswer,
+  type ModelChoice,
+} from "../src/script/models/ai-sdk.ts";
 import type { ModelRequest, ScriptModel } from "../src/script/models/types.ts";
 import { wrapContext } from "../src/script/prompt.ts";
 import type { Scene, Script, Sentence } from "../src/script/schema.ts";
@@ -451,7 +458,8 @@ const backend = (
       return { stream: p instanceof ReadableStream ? p : convertArrayToReadableStream(p) };
     },
   });
-  return { mock, model: new AiSdkModel("test-model", "Anthropic", mock, {}, timeoutMs) };
+  const opts = timeoutMs ? { timeoutMs } : {};
+  return { mock, model: new AiSdkModel({ name: "test-model", model: mock }, "Anthropic", opts) };
 };
 const apiError = (statusCode: number, isRetryable = false) =>
   new APICallError({
@@ -511,7 +519,7 @@ describe("AiSdkModel", () => {
       ...streamed('{"summary": "half').slice(0, 3),
       { type: "error", error: apiError(529) },
     ]);
-    await expect(midway.model.generate(request)).rejects.toThrow(/having problems/);
+    await expect(midway.model.generate(request)).rejects.toThrow(/is overloaded \(HTTP 529\)/);
   });
 
   it("gives up on a silent provider at the time limit", async () => {
@@ -595,11 +603,13 @@ describe("AiSdkModel", () => {
         requestBodyValues: { secret: "sk-123" },
         statusCode,
       });
-    const text = (code: number) => explain(api(code), "Anthropic", "m").message;
+    const text = (code: number) =>
+      explain(api(code), { provider: "Anthropic", model: "m" }).message;
     expect(text(401)).toContain("rejected the API key");
     expect(text(404)).toContain('no model "m"');
     expect(text(429)).toContain("rate limit");
-    expect(text(529)).toContain("having problems");
+    expect(text(529)).toContain("is overloaded (HTTP 529)");
+    expect(text(500)).toContain("having problems");
     expect(text(400)).not.toContain("sk-123");
   });
 
@@ -626,6 +636,133 @@ describe("AiSdkModel", () => {
       output_config: { effort: "medium", format: { type: "json_schema" } },
     });
   });
+});
+
+describe("model fallback", () => {
+  type Choice = { name: string; calls: () => number; choice: ModelChoice };
+  /** A model that streams `parts`, or fails before any output. */
+  const model = (
+    name: string,
+    parts: () => Part[] | ReadableStream<Part> | Promise<never>,
+  ): Choice => {
+    const mock = new MockLanguageModelV4({
+      doStream: async () => {
+        const p = await parts();
+        return { stream: p instanceof ReadableStream ? p : convertArrayToReadableStream(p) };
+      },
+    });
+    return { name, calls: () => mock.doStreamCalls.length, choice: { name, model: mock } };
+  };
+  const answer = () => streamed(JSON.stringify(good()));
+  const chain = (...models: Choice[]) =>
+    new AiSdkModel(
+      models.map((m) => m.choice),
+      "Google",
+      { firstOutputMs: 150 },
+    );
+
+  it.each([
+    ["overloaded", 503, "was overloaded (HTTP 503)"],
+    ["rate limited", 429, "hit a rate limit (HTTP 429)"],
+  ])("switches when the first model is %s, and stays switched", async (_, status, why) => {
+    const first = model("gemini-3.8-flash", () => Promise.reject(apiError(status)));
+    const second = model("gemini-3.5-flash-lite", answer);
+    const m = chain(first, second);
+    expect((await m.generate(request)).object).toEqual(good());
+    expect(m.name).toBe("gemini-3.5-flash-lite");
+    expect(m.switched).toBe(`gemini-3.8-flash ${why}`);
+    // The repair turn goes straight to the model that answered.
+    await m.generate({ ...request, previous: { output: {}, feedback: "fix" } });
+    expect([first.calls(), second.calls()]).toEqual([1, 2]);
+  });
+
+  it("switches when the first model writes nothing for too long", async () => {
+    const keepAlive = setInterval(() => {}, 50);
+    const silent = () =>
+      new ReadableStream<Part>({ start: (c) => c.enqueue({ type: "stream-start", warnings: [] }) });
+    const m = chain(model("slow", silent), model("fast", answer));
+    expect((await m.generate(request)).object).toEqual(good());
+    clearInterval(keepAlive);
+    expect(m.switched).toMatch(/^slow did not answer within \d+ seconds$/);
+  });
+
+  it.each([
+    ["a rejected key", () => Promise.reject(apiError(401)), /rejected the API key/],
+    ["an unknown model", () => Promise.reject(apiError(404)), /no model "first"/],
+    ["a refusal", () => streamed("", "content-filter"), /declined/],
+  ])("does not switch on %s", async (_, parts, message) => {
+    const second = model("second", answer);
+    const m = chain(model("first", parts as () => Part[]), second);
+    await expect(m.generate(request)).rejects.toThrow(message);
+    expect(second.calls()).toBe(0);
+    expect(m.switched).toBeUndefined();
+  });
+
+  it("reports the last model's own error when every model is busy", async () => {
+    const m = chain(
+      model("a", () => Promise.reject(apiError(503))),
+      model("b", () => Promise.reject(apiError(429))),
+    );
+    await expect(m.generate(request)).rejects.toThrow(/rate limit or quota reached/);
+    expect(m.switched).toBe("a was overloaded (HTTP 503)");
+  });
+
+  it("names the provider's last answer when it times out", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json(
+        { error: { code: 503, message: "This model is currently experiencing high demand." } },
+        { status: 503 },
+      ),
+    );
+    const answers = new LastAnswer();
+    await answers.fetch("https://x");
+    vi.unstubAllGlobals();
+    expect(answers.describe()).toBe("HTTP 503: This model is currently experiencing high demand.");
+    const timeout = Object.assign(new Error("aborted"), { name: "TimeoutError" });
+    const err = explain(timeout, { provider: "Google", model: "gemini-3.8-flash", answers });
+    expect(err.message).toBe(
+      "gemini-3.8-flash did not answer within 120 seconds. Google's last answer was HTTP 503: This model is currently experiencing high demand.",
+    );
+  });
+
+  it("moves to the fallback through the real Gemini provider", async () => {
+    const urls: string[] = [];
+    const sse = (text: string) =>
+      `data: ${JSON.stringify({
+        candidates: [{ content: { parts: [{ text }], role: "model" }, index: 0 }],
+      })}\n\n`;
+    const answer = JSON.stringify(good());
+    const done = `data: ${JSON.stringify({
+      candidates: [
+        { content: { parts: [{ text: "" }], role: "model" }, finishReason: "STOP", index: 0 },
+      ],
+      usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 300, totalTokenCount: 1200 },
+    })}\n\n`;
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(String(url));
+      if (String(url).includes("gemini-3.8-flash"))
+        return Response.json(
+          {
+            error: {
+              code: 503,
+              message: "This model is currently experiencing high demand.",
+              status: "UNAVAILABLE",
+            },
+          },
+          { status: 503 },
+        );
+      const body = (answer.match(/.{1,60}/gs) ?? []).map(sse).join("") + done;
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+    const m = googleModel("gemini-3.8-flash", "k", ["gemini-3.5-flash-lite"]);
+    const res = await m.generate(request);
+    vi.unstubAllGlobals();
+    expect(res.object).toEqual(good());
+    expect(m.name).toBe("gemini-3.5-flash-lite");
+    expect(m.switched).toBe("gemini-3.8-flash was overloaded (HTTP 503)");
+    expect(urls.filter((u) => u.includes("gemini-3.8-flash"))).toHaveLength(2);
+    expect(urls.at(-1)).toContain("gemini-3.5-flash-lite:streamGenerateContent");
+  }, 20_000);
 });
 
 describe("big PRs", () => {

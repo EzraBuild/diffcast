@@ -56,7 +56,7 @@ async function writeScript(
   r: RunInput,
   ctx: PullRequestContext,
   onDraft?: (draft: unknown, done: boolean) => void,
-): Promise<{ script: Script; shown: PromptContext; by: string }> {
+): Promise<{ script: Script; shown: PromptContext; by: string; switched?: string | undefined }> {
   if (r.inputs.scriptFile) {
     const script = Script.parse(JSON.parse(await readFile(r.inputs.scriptFile, "utf8")));
     const shown = formatContext(ctx);
@@ -65,7 +65,14 @@ async function writeScript(
     return { script, shown, by: "a prepared script" };
   }
   if (!r.model) throw new Error("No model to write the script with");
-  const res = await generateScript(r.model, ctx, onDraft ? { onDraft } : {});
+  const model = r.model;
+  let res: Awaited<ReturnType<typeof generateScript>>;
+  try {
+    res = await generateScript(model, ctx, onDraft ? { onDraft } : {});
+  } finally {
+    // Also when the script then fails, so the log shows which model wrote it.
+    if (model.switched) r.warn(`${model.name} wrote the script because ${model.switched}.`);
+  }
   const u = res.usage;
   r.log(
     `script: ${res.turns} turn(s), ${u.inputTokens} tokens in (${u.cachedTokens} cached), ${u.outputTokens} out`,
@@ -73,7 +80,7 @@ async function writeScript(
   for (const [i, problems] of res.history.entries())
     for (const p of problems) r.log(`  draft ${i + 1} fixed: ${p}`);
   for (const c of res.cut) r.warn(`Cut from the video because the PR does not support it: ${c}`);
-  return { script: res.script, shown: res.prompt, by: r.model.name };
+  return { script: res.script, shown: res.prompt, by: model.name, switched: model.switched };
 }
 
 /** Puts the video where the inputs say. A storage problem costs the preview, not the run. */
@@ -175,7 +182,7 @@ export async function run(r: RunInput): Promise<Outcome> {
     await previewing;
     throw err;
   }
-  const { script, shown, by } = written;
+  const { script, shown, by, switched } = written;
 
   await comment.status(`Recording and drawing the video for ${sha}. This takes a minute or two.`);
   const preview = await timed("Finish the preview", () => previewing);
@@ -209,6 +216,7 @@ export async function run(r: RunInput): Promise<Outcome> {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
   }
+  if (switched) notes.push(`written by ${by}, because ${switched}`);
   if (video.fontProblem) {
     r.warn(`Some characters may show as boxes: ${video.fontProblem}`);
     notes.push("some Chinese, Japanese or Korean characters may show as boxes");

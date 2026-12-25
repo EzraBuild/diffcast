@@ -1,4 +1,4 @@
-import type { Octokit } from "@octokit/rest";
+import { Octokit } from "@octokit/rest";
 import { describe, expect, it } from "vitest";
 import {
   existingContent,
@@ -7,6 +7,7 @@ import {
   redact,
   renderComment,
   StatusComment,
+  tokenLogin,
 } from "../src/action/comment.ts";
 
 const BOT = { login: "github-actions[bot]", type: "Bot" };
@@ -154,5 +155,26 @@ describe("existingContent", () => {
   it("returns nothing for a comment without content", () => {
     expect(existingContent(`${MARKER}\nWorking`)).toBe("");
     expect(existingContent("")).toBe("");
+  });
+});
+
+describe("tokenLogin", () => {
+  it("does not ask GitHub who an Actions token is, since it is no user", async () => {
+    const asked: string[] = [];
+    const login = async (token: string) => {
+      const octokit = new Octokit({
+        auth: token,
+        log: { debug() {}, info() {}, warn() {}, error() {} },
+      });
+      octokit.hook.wrap("request", async (_req, options) => {
+        asked.push(String(options.url));
+        return { data: { login: "sam" }, status: 200, headers: {}, url: "" } as never;
+      });
+      return tokenLogin(octokit);
+    };
+    expect(await login("ghs_installationtoken")).toBeUndefined();
+    expect(asked).toEqual([]);
+    expect(await login("ghp_personaltoken")).toBe("sam");
+    expect(asked).toEqual(["/user"]);
   });
 });

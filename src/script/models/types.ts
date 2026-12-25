@@ -23,6 +23,8 @@ export interface ModelResult {
 export interface ScriptModel {
   /** Shown in the comment, like "claude-opus-5-5". */
   readonly name: string;
+  /** Set when the first model gave way to another, with why: "gemini-3.8-flash was overloaded (HTTP 503)". */
+  readonly switched?: string | undefined;
   /**
    * `onPartial` gets the answer as it grows, if the backend streams. Its last sentence may
    * be cut off mid-word, and nothing in it is checked yet.
@@ -33,4 +35,14 @@ export interface ScriptModel {
 /** A problem the user can act on: bad key, no credit, rate limit, refusal. */
 export class ModelError extends Error {
   override readonly name = "ModelError";
+  /**
+   * Set when the model was overloaded, rate limited or too slow, so another model may do
+   * better: a short reason like "was overloaded (HTTP 503)".
+   */
+  readonly busy: string | undefined;
+
+  constructor(message: string, busy?: string) {
+    super(message);
+    this.busy = busy;
+  }
 }

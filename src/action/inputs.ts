@@ -6,6 +6,8 @@ export interface Inputs {
   githubToken: string;
   provider: Provider;
   model: string;
+  /** Models to switch to, in order, when `model` is overloaded, rate limited or too slow. */
+  fallbackModels: string[];
   anthropicApiKey: string;
   googleApiKey: string;
   voice: string;
@@ -30,6 +32,28 @@ export const DEFAULT_MODELS: Record<Provider, string> = {
   google: "gemini-3.8-flash",
   "claude-cli": "claude-opus-5-5",
 };
+
+/**
+ * Gemini's fallback is a different model family, so an overload of one rarely hits both:
+ * on 2026-12-25 gemini-3.8-flash took 100 s for a one-line answer while
+ * gemini-3.5-flash-lite (stable, no shutdown date) answered in 1 s. Claude has none: its
+ * API already retries refusals on another model, and overloads are rare.
+ */
+export const DEFAULT_FALLBACKS: Record<Provider, string[]> = {
+  anthropic: [],
+  google: ["gemini-3.5-flash-lite"],
+  "claude-cli": [],
+};
+
+/** "a, b" -> ["a", "b"]; "none" -> []; empty -> the provider's default. Never the model itself. */
+function fallbacks(value: string, provider: Provider, model: string): string[] {
+  const list = value
+    ? value.toLowerCase() === "none"
+      ? []
+      : value.split(/[\s,]+/).filter(Boolean)
+    : DEFAULT_FALLBACKS[provider];
+  return [...new Set(list)].filter((m) => m !== model);
+}
 
 export class InputError extends Error {}
 
@@ -59,10 +83,12 @@ export function readInputs(env: NodeJS.ProcessEnv = process.env): Inputs {
   const githubToken = get("GITHUB_TOKEN") || (env.GITHUB_TOKEN ?? "").trim();
   if (!githubToken) throw new InputError("github-token is empty");
 
+  const model = get("MODEL") || DEFAULT_MODELS[provider];
   return {
     githubToken,
     provider,
-    model: get("MODEL") || DEFAULT_MODELS[provider],
+    model,
+    fallbackModels: fallbacks(get("FALLBACK_MODEL"), provider, model),
     anthropicApiKey,
     googleApiKey,
     voice: get("VOICE") || "af_heart",

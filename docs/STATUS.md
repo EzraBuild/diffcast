@@ -6,6 +6,7 @@ Updated 2026-12-25. **Version 1.2.0: built, reviewed, public and released as `v1
 
 - **It works end to end.** `gemini-3-flash-preview` wrote the script in 34 s (2 turns: the checks caught `NaN` cited from the wrong hunk, and the repair fixed it). All 7 sentences were spoken while it wrote, so speech took 0 s after the script, including a fresh voice model download. Render 15.8 s. The whole job took 78 s. The comment has the GIF, the MP4 (0:48, 2.3 MB), the transcript and "What to check".
 - **Gemini was overloaded that day.** The default `gemini-3.8-flash` answered 503 "high demand" or took 52 s for a one-word reply, and Diffcast reported only "did not answer within 120 seconds". `gemini-3.7-flash` took 79 s; `gemini-3-flash-preview` 0.9 s. The demo workflow uses `gemini-3-flash-preview` until that passes.
+- **Fixed in #78:** a model that is overloaded, rate limited or silent for 75 s now gives way to `fallback-model` (for Gemini, `gemini-3.5-flash-lite` by default, which answered in about 1 s while 3.8 took 100 s), and the comment says which model wrote the script and why. A time-out now names the provider's last answer, such as "HTTP 503: This model is currently experiencing high demand". The "GET /user - 403" log line is gone.
 
 ## 1.2.0
 
@@ -69,6 +70,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 
 - **Untested on GitHub:** cancelling a real run (#34) and the shared model cache (#38) are only tested locally and against GitHub's docs.
 - **The API path is untested live.** One bug there (a schema Claude rejects) was found only by looking at the request. There may be another.
+- **The Gemini fallback is a lighter model.** `gemini-3.5-flash-lite` writes simpler scripts than `gemini-3.8-flash`. The same checks apply, and the comment names the model, but its quality hasn't been measured on the eval set.
 - **The voice has not been judged by a person.** A speech recognizer understands it (1.3% of characters misheard), which says nothing about how pleasant it is.
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.
 - **Permissions.** The GIF needs `contents: write`. `storage: artifact` works with `contents: read`.
