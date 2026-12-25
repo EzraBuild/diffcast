@@ -23,6 +23,21 @@ describe("readInputs", () => {
     expect(readInputs({ ...both, DIFFCAST_PROVIDER: "google" }).provider).toBe("google");
   });
 
+  it("falls back to another Gemini model by default, and to none for Claude", () => {
+    const google = { ...base, DIFFCAST_GOOGLE_API_KEY: "g" };
+    expect(readInputs(google).fallbackModels).toEqual(["gemini-3.5-flash-lite"]);
+    expect(readInputs(base).fallbackModels).toEqual([]);
+    const set = (v: string, model = "") =>
+      readInputs({ ...google, DIFFCAST_FALLBACK_MODEL: v, DIFFCAST_MODEL: model }).fallbackModels;
+    expect(set("none")).toEqual([]);
+    expect(set("gemini-3.6-flash, gemini-3.5-flash-lite gemini-3.6-flash")).toEqual([
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+    ]);
+    // A fallback equal to the model itself would only repeat the failure.
+    expect(set("", "gemini-3.5-flash-lite")).toEqual([]);
+  });
+
   it("treats empty strings from action.yml as unset", () => {
     const empty = { ...base, DIFFCAST_STORAGE: "", DIFFCAST_REQUIRE_LABEL: "", DIFFCAST_MODEL: "" };
     const i = readInputs(empty);

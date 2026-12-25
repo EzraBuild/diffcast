@@ -21,6 +21,9 @@ inputs:
   model:
     description: Model id. Defaults to claude-opus-5-5 (Anthropic) or gemini-3.8-flash (Google).
     required: false
+  fallback-model:
+    description: Models to switch to, comma-separated, when the model is overloaded, rate limited or writes nothing for 75 seconds. Defaults to gemini-3.5-flash-lite for Gemini and none for Claude. "none" turns it off.
+    required: false
   voice:
     description: Kokoro voice id, for the free local voice.
     default: af_heart
@@ -105,6 +108,7 @@ runs:
         DIFFCAST_GOOGLE_API_KEY: ${{ inputs.google-api-key }}
         DIFFCAST_PROVIDER: ${{ inputs.provider }}
         DIFFCAST_MODEL: ${{ inputs.model }}
+        DIFFCAST_FALLBACK_MODEL: ${{ inputs.fallback-model }}
         DIFFCAST_VOICE: ${{ inputs.voice }}
         DIFFCAST_ELEVENLABS_API_KEY: ${{ inputs.elevenlabs-api-key }}
         DIFFCAST_ELEVENLABS_VOICE: ${{ inputs.elevenlabs-voice }}

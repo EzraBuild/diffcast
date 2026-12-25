@@ -17,30 +17,116 @@ type ProviderOptions = NonNullable<Parameters<typeof streamText>[0]["providerOpt
 /** Room for the scene list (about 2K tokens) plus thinking, which counts toward the limit. */
 const MAX_OUTPUT_TOKENS = 16_000;
 const TIMEOUT_MS = 120_000;
+/**
+ * With a fallback to go to, a model that has written nothing after this long is given up.
+ * On 2026-12-25 an overloaded gemini-3.8-flash took 100 s for a one-line answer, while
+ * its fallback answered in 1 s.
+ */
+const FIRST_OUTPUT_MS = 75_000;
 
-/** Calls Claude or Gemini through the Vercel AI SDK. */
+/** A model to try, with its provider options. */
+export interface ModelChoice {
+  name: string;
+  model: LanguageModel;
+  options?: ProviderOptions;
+}
+
+/** The last error a provider answered with, to explain a time-out or an overload. */
+export class LastAnswer {
+  status?: number;
+  message?: string;
+
+  /** Passed to the provider: notes each error response, and leaves the rest alone. */
+  readonly fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const res = await globalThis.fetch(input, init);
+    if (!res.ok) {
+      this.status = res.status;
+      this.message = errorText(
+        await res
+          .clone()
+          .text()
+          .catch(() => ""),
+      );
+    }
+    return res;
+  };
+
+  /** "HTTP 503: This model is currently experiencing high demand.", if there was one. */
+  describe(): string | undefined {
+    if (this.status === undefined) return undefined;
+    return `HTTP ${this.status}${this.message ? `: ${this.message}` : ""}`;
+  }
+}
+
+/** The message in a provider's error body, short and on one line. */
+function errorText(body: string): string {
+  let text = body;
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+    if (typeof parsed.error?.message === "string") text = parsed.error.message;
+  } catch {}
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 160 ? `${line.slice(0, 157)}...` : line;
+}
+
+/**
+ * Calls Claude or Gemini through the Vercel AI SDK. When a model is overloaded, rate
+ * limited or too slow, the next one in the list takes over, and stays for the rest of
+ * the run.
+ */
 export class AiSdkModel implements ScriptModel {
-  readonly name: string;
-  private readonly model: LanguageModel;
+  private readonly choices: ModelChoice[];
   private readonly provider: string;
-  private readonly options: ProviderOptions;
   private readonly timeoutMs: number;
+  private readonly firstOutputMs: number;
+  private readonly answers: LastAnswer | undefined;
+  private at = 0;
+  /** Set when a model gave way to the next one, with why. */
+  switched: string | undefined;
 
   constructor(
-    name: string,
+    choices: ModelChoice | ModelChoice[],
     provider: string,
-    model: LanguageModel,
-    options: ProviderOptions = {},
-    timeoutMs = TIMEOUT_MS,
+    opts: { timeoutMs?: number; firstOutputMs?: number; answers?: LastAnswer } = {},
   ) {
-    this.name = name;
+    this.choices = Array.isArray(choices) ? choices : [choices];
+    if (this.choices.length === 0) throw new Error("No model to use");
     this.provider = provider;
-    this.model = model;
-    this.options = options;
-    this.timeoutMs = timeoutMs;
+    this.timeoutMs = opts.timeoutMs ?? TIMEOUT_MS;
+    this.firstOutputMs = opts.firstOutputMs ?? FIRST_OUTPUT_MS;
+    this.answers = opts.answers;
+  }
+
+  /** The model writing now: the first, or the fallback after a switch. */
+  get name(): string {
+    return this.current.name;
+  }
+
+  private get current(): ModelChoice {
+    return this.choices[this.at] ?? (this.choices[0] as ModelChoice);
   }
 
   async generate(req: ModelRequest, onPartial?: (draft: unknown) => void): Promise<ModelResult> {
+    for (;;) {
+      const last = this.at === this.choices.length - 1;
+      try {
+        return await this.ask(this.current, last, req, onPartial);
+      } catch (err) {
+        if (last || !(err instanceof ModelError) || !err.busy) throw err;
+        const from = this.current.name;
+        this.at++;
+        const why = `${from} ${err.busy}`;
+        this.switched = this.switched ? `${this.switched}; ${why}` : why;
+      }
+    }
+  }
+
+  private async ask(
+    choice: ModelChoice,
+    last: boolean,
+    req: ModelRequest,
+    onPartial?: (draft: unknown) => void,
+  ): Promise<ModelResult> {
     const messages: ModelMessage[] = [
       {
         role: "user",
@@ -61,19 +147,35 @@ export class AiSdkModel implements ScriptModel {
         { role: "user", content: req.previous.feedback },
       );
     }
+    if (this.answers) {
+      this.answers.status = undefined;
+      this.answers.message = undefined;
+    }
+    const t0 = performance.now();
+    // The time actually waited: a silent model is left before the full time limit.
+    const context = () => ({
+      provider: this.provider,
+      model: choice.name,
+      seconds: Math.round((performance.now() - t0) / 1000),
+      answers: this.answers,
+    });
     // Streamed, so the voice can start on finished sentences while the rest is written.
     // An API error (bad key, rate limit, overload after the retries) reaches only onError;
     // the result then rejects with a generic NoOutputGeneratedError, so explain this one.
     let failure: unknown;
     try {
       const res = streamText({
-        model: this.model,
+        model: choice.model,
         instructions: req.system,
         messages,
         output: Output.object({ schema: Script }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        timeout: this.timeoutMs,
-        providerOptions: this.options,
+        // With a fallback waiting, don't spend long on a model that isn't answering.
+        timeout: last
+          ? this.timeoutMs
+          : { totalMs: this.timeoutMs, firstChunkMs: this.firstOutputMs },
+        ...(last ? {} : { maxRetries: 1 }),
+        ...(choice.options ? { providerOptions: choice.options } : {}),
         onError: ({ error }) => {
           failure ??= error;
         },
@@ -91,11 +193,11 @@ export class AiSdkModel implements ScriptModel {
         },
       };
     } catch (err) {
-      if (failure !== undefined) throw explain(failure, this.provider, this.name);
+      if (failure !== undefined) throw explain(failure, context());
       if (NoObjectGeneratedError.isInstance(err)) {
         if (err.finishReason === "content-filter") throw refused(this.provider);
         if (err.finishReason === "length")
-          throw new ModelError(`${this.name} ran out of room before finishing the script.`);
+          throw new ModelError(`${choice.name} ran out of room before finishing the script.`);
         // Wrong shape: hand back what it wrote so the repair turn can fix it.
         return {
           object: parseJson(err.text),
@@ -106,7 +208,7 @@ export class AiSdkModel implements ScriptModel {
           },
         };
       }
-      throw explain(err, this.provider, this.name);
+      throw explain(err, context());
     }
   }
 }
@@ -124,12 +226,31 @@ const refused = (provider: string) =>
     `${provider} declined to describe this pull request (safety filter). Security-related code can trigger this.`,
   );
 
-/** Turns an API failure into something the user can act on. */
-export function explain(err: unknown, provider: string, model: string): Error {
+export interface ExplainContext {
+  provider: string;
+  model: string;
+  /** The time limit, for the time-out message. */
+  seconds?: number;
+  answers?: LastAnswer | undefined;
+}
+
+const OVERLOADED = /overload|high demand|capacity|unavailable/i;
+
+/**
+ * Turns an API failure into something the user can act on. Overloads, rate limits and
+ * time-outs are marked `busy`, so another model can take over.
+ */
+export function explain(err: unknown, at: ExplainContext): Error {
   if (err instanceof ModelError) return err;
+  const { provider, model } = at;
   const cause = RetryError.isInstance(err) ? err.lastError : err;
-  if (cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError"))
-    return new ModelError(`${model} did not answer within ${TIMEOUT_MS / 1000} seconds.`);
+  if (cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError")) {
+    const seconds = at.seconds ?? TIMEOUT_MS / 1000;
+    const last = at.answers?.describe();
+    const said = last ? ` ${provider}'s last answer was ${last}` : "";
+    const why = `did not answer within ${seconds} seconds${last ? ` (last answer HTTP ${at.answers?.status})` : ""}`;
+    return new ModelError(`${model} did not answer within ${seconds} seconds.${said}`, why);
+  }
   if (APICallError.isInstance(cause)) {
     const s = cause.statusCode;
     if (s === 401 || s === 403)
@@ -139,9 +260,20 @@ export function explain(err: unknown, provider: string, model: string): Error {
     if (s === 429)
       return new ModelError(
         `${provider} rate limit or quota reached (HTTP 429). Comment the command again later.`,
+        "hit a rate limit (HTTP 429)",
       );
-    if (s !== undefined && s >= 500)
-      return new ModelError(`${provider} is having problems (HTTP ${s}). Try again later.`);
+    if (s !== undefined && s >= 500) {
+      const detail = errorText(cause.responseBody ?? cause.message);
+      if (s === 503 || s === 529 || OVERLOADED.test(detail))
+        return new ModelError(
+          `${provider} is overloaded (HTTP ${s})${detail ? `: ${detail}` : "."} Try again later.`,
+          `was overloaded (HTTP ${s})`,
+        );
+      return new ModelError(
+        `${provider} is having problems (HTTP ${s}). Try again later.`,
+        `failed (HTTP ${s})`,
+      );
+    }
     return new ModelError(
       `${provider} refused the request${s ? ` (HTTP ${s})` : ""}: ${cause.message}`,
     );
@@ -149,16 +281,33 @@ export function explain(err: unknown, provider: string, model: string): Error {
   return cause instanceof Error ? cause : new Error(String(cause));
 }
 
-export function anthropicModel(model: string, apiKey: string): AiSdkModel {
+/** Options for one Claude model. */
+function claudeOptions(model: string): ProviderOptions {
   const anthropic = {
     // Newer models run safety classifiers that can decline security fixes. With the
     // default fallback the API retries on another Claude model within the same call.
     ...(/^claude-(opus-5|sonnet-5-5|fable)/.test(model) ? { fallbacks: "default" as const } : {}),
     ...(model.startsWith("claude-opus-5-5") ? { effort: "medium" as const } : {}),
   } satisfies AnthropicLanguageModelOptions;
-  return new AiSdkModel(model, "Anthropic", createAnthropic({ apiKey })(model), { anthropic });
+  return { anthropic };
 }
 
-export function googleModel(model: string, apiKey: string): AiSdkModel {
-  return new AiSdkModel(model, "Google", createGoogle({ apiKey })(model));
+/** Claude, then each fallback in turn when one is overloaded or too slow. */
+export function anthropicModel(model: string, apiKey: string, fallbacks: string[] = []) {
+  const answers = new LastAnswer();
+  const provider = createAnthropic({ apiKey, fetch: answers.fetch });
+  const choices = [model, ...fallbacks].map((name) => ({
+    name,
+    model: provider(name),
+    options: claudeOptions(name),
+  }));
+  return new AiSdkModel(choices, "Anthropic", { answers });
+}
+
+/** Gemini, then each fallback in turn when one is overloaded or too slow. */
+export function googleModel(model: string, apiKey: string, fallbacks: string[] = []) {
+  const answers = new LastAnswer();
+  const provider = createGoogle({ apiKey, fetch: answers.fetch });
+  const choices = [model, ...fallbacks].map((name) => ({ name, model: provider(name) }));
+  return new AiSdkModel(choices, "Google", { answers });
 }

@@ -50,6 +50,7 @@ A failure never blocks merging unless you set `fail-on-error: true`.
 | `google-api-key`                         |                                        | Gemini                                                                                       |
 | `provider`                               | whichever key is set                   | `anthropic` or `google`                                                                      |
 | `model`                                  | `claude-opus-5-5` / `gemini-3.8-flash` | Any model id of that provider                                                                |
+| `fallback-model`                         | none / `gemini-3.5-flash-lite`         | Used when `model` is overloaded, rate limited or silent for 75 s. `none` turns it off        |
 | `voice`                                  | `af_heart`                             | Any [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) in English |
 | `elevenlabs-api-key`, `elevenlabs-voice` |                                        | A paid voice instead of Kokoro. See below                                                    |
 | `theme`                                  | `dark`                                 | `dark` or `light`                                                                            |

@@ -60,7 +60,7 @@ const writer = new MockLanguageModelV4({
     return { stream };
   },
 });
-const model = new AiSdkModel("stand-in", "Anthropic", writer);
+const model = new AiSdkModel({ name: "stand-in", model: writer }, "Anthropic");
 const request = { system: "", context: "", task: "" };
 const seconds = (t0: number) => Number(((performance.now() - t0) / 1000).toFixed(1));
 

@@ -48,6 +48,11 @@ export const isOurs = (c: Listed, self?: string) =>
 
 /** The login behind the token, when it is a person's token. The Actions token has none. */
 export async function tokenLogin(octokit: Octokit): Promise<string | undefined> {
+  // Installation tokens, like the one Actions provides, belong to no user: /user answers
+  // 403, and Octokit logs that as if something were wrong.
+  const auth =
+    typeof octokit.auth === "function" ? await octokit.auth().catch(() => undefined) : undefined;
+  if ((auth as { tokenType?: string } | undefined)?.tokenType === "installation") return undefined;
   try {
     return (await octokit.users.getAuthenticated()).data.login;
   } catch {
