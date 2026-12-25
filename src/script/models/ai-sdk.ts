@@ -163,6 +163,16 @@ export class AiSdkModel implements ScriptModel {
     // An API error (bad key, rate limit, overload after the retries) reaches only onError;
     // the result then rejects with a generic NoOutputGeneratedError, so explain this one.
     let failure: unknown;
+    // With a fallback waiting, a model that has written none of the script is given up.
+    // Our own timer, not the SDK's firstChunkMs: Gemini sends something before any text
+    // that counts as a first chunk, so an overloaded model kept the full 120 s.
+    const stop = new AbortController();
+    const silent = last
+      ? undefined
+      : setTimeout(() => {
+          const s = Math.round(this.firstOutputMs / 1000);
+          stop.abort(new DOMException(`No script after ${s} s`, "TimeoutError"));
+        }, this.firstOutputMs);
     try {
       const res = streamText({
         model: choice.model,
@@ -170,17 +180,18 @@ export class AiSdkModel implements ScriptModel {
         messages,
         output: Output.object({ schema: Script }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        // With a fallback waiting, don't spend long on a model that isn't answering.
-        timeout: last
-          ? this.timeoutMs
-          : { totalMs: this.timeoutMs, firstChunkMs: this.firstOutputMs },
+        timeout: this.timeoutMs,
+        abortSignal: stop.signal,
         ...(last ? {} : { maxRetries: 1 }),
         ...(choice.options ? { providerOptions: choice.options } : {}),
         onError: ({ error }) => {
           failure ??= error;
         },
       });
-      for await (const draft of res.partialOutputStream) onPartial?.(draft);
+      for await (const draft of res.partialOutputStream) {
+        clearTimeout(silent);
+        onPartial?.(draft);
+      }
       const object = await res.output;
       const [finishReason, usage] = await Promise.all([res.finishReason, res.usage]);
       if (finishReason === "content-filter") throw refused(this.provider);
@@ -209,6 +220,8 @@ export class AiSdkModel implements ScriptModel {
         };
       }
       throw explain(err, context());
+    } finally {
+      clearTimeout(silent);
     }
   }
 }
