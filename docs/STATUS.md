@@ -8,6 +8,7 @@ Updated 2026-12-25. **Version 1.1.0: built, reviewed, public and released as `v1
 | --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #66 | The AI's answer streams, and the free voice speaks finished sentences while it writes the rest    | 13.2 s saved on GitHub's runner: 20.2 s of speech after the script became 6.7 s, with a stand-in model streaming the real ripgrep#3627 script at 200 characters a second (`scripts/early-bench.ts`)                      |
 | #68 | Chinese, Japanese and Korean text in code, file names and titles draws as glyphs instead of boxes | GitHub's runner has no CJK font: the pinned Noto font downloads in 0.4 to 1 s and draws all 32 sample characters; emoji already drew (`scripts/cjk-check.ts` in the Render benchmark job). Latin text is pixel-identical |
+| #70 | The PR comment has the transcript: each chapter with what the voice says                          | For reviewers who can't hear the video or would rather read. Generated text still can't add mentions, links or HTML (tested through GFM)                                                                                 |
 
 ## Since 1.0.0
 
