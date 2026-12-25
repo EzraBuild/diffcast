@@ -4,10 +4,10 @@ Updated 2026-12-25. **Version 1.1.0: built, reviewed, public and released as `v1
 
 ## Since 1.1.0 (on `main`, not released yet)
 
-| PR  | What                                                                                           | Measured                                                                                                                                                                                            |
-| --- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #66 | The AI's answer streams, and the free voice speaks finished sentences while it writes the rest | 13.2 s saved on GitHub's runner: 20.2 s of speech after the script became 6.7 s, with a stand-in model streaming the real ripgrep#3627 script at 200 characters a second (`scripts/early-bench.ts`) |
-| #68 | Chinese, Japanese and Korean text in code, file names and titles draws as glyphs instead of boxes | GitHub's runner has no CJK font: the pinned Noto font downloads in 0.4 s and draws all 32 sample characters (`scripts/cjk-check.ts` in the Render benchmark job). Latin text is pixel-identical |
+| PR  | What                                                                                              | Measured                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #66 | The AI's answer streams, and the free voice speaks finished sentences while it writes the rest    | 13.2 s saved on GitHub's runner: 20.2 s of speech after the script became 6.7 s, with a stand-in model streaming the real ripgrep#3627 script at 200 characters a second (`scripts/early-bench.ts`)                      |
+| #68 | Chinese, Japanese and Korean text in code, file names and titles draws as glyphs instead of boxes | GitHub's runner has no CJK font: the pinned Noto font downloads in 0.4 to 1 s and draws all 32 sample characters; emoji already drew (`scripts/cjk-check.ts` in the Render benchmark job). Latin text is pixel-identical |
 
 ## Since 1.0.0
 
@@ -62,7 +62,6 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 ## Risks
 
 - **Untested on GitHub:** cancelling a real run (#34) and the shared model cache (#38) are only tested locally and against GitHub's docs.
-- **Emoji in code** may show as boxes on the runner. Not checked yet. Chinese, Japanese and Korean are fixed (#68).
 - **The API path is untested live.** One bug there (a schema Claude rejects) was found only by looking at the request. There may be another.
 - **The voice has not been judged by a person.** A speech recognizer understands it (1.3% of characters misheard), which says nothing about how pleasant it is.
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.

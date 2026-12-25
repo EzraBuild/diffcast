@@ -101,7 +101,7 @@ In a private repository only people with access can open the media.
 
 - **Time:** 2 to 3 minutes on a free runner.
 - **Money:** GitHub minutes and the AI call: about 15,000 to 45,000 tokens in and 2,000 to 5,000 out per video, so roughly $0.10 to $0.30 with the default Claude model. The voice and rendering are free.
-- **Language:** narration is in English. Code, names and titles in Chinese, Japanese or Korean are shown; on a runner without a font for them (like GitHub's Ubuntu runner), each such video downloads one first (16 MB, 0.4 s on GitHub's runner).
+- **Language:** narration is in English. Code, names and titles in Chinese, Japanese or Korean are shown; on a runner without a font for them (like GitHub's Ubuntu runner), each such video downloads one first (16 MB, about a second on GitHub's runner).
 - **AI can be wrong.** The checks catch invented names and numbers, not every misreading. Review the code.
 
 ## Development
