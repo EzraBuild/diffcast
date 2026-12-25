@@ -48,7 +48,7 @@ s.fillStyle = "#050505";
 s.fillRect(0, 0, 900, 200);
 s.fillStyle = "#ffffff";
 s.font = font(400, 28, "mono");
-lines.forEach((line, i) => s.fillText(line, 24, 56 + i * 52));
+for (const [i, line] of lines.entries()) s.fillText(line, 24, 56 + i * 52);
 await mkdir(outDir, { recursive: true });
 await writeFile(join(outDir, "cjk.png"), await sample.encode("png"));
 
@@ -60,6 +60,8 @@ const report = {
   problem: res.problem ?? null,
   boxes,
   drawnByAnotherFont: notNoto,
+  /** For information: whether this machine draws emoji, which no font here covers. */
+  emojiDrawn: systemDraws(["🚀", "✅", "🐛"]),
 };
 console.log(JSON.stringify(report, null, 2));
 await writeFile(join(outDir, "cjk.json"), `${JSON.stringify(report, null, 2)}\n`);
