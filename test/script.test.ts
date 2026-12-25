@@ -686,6 +686,28 @@ describe("model fallback", () => {
     expect(m.switched).toMatch(/^slow did not answer within \d+ seconds$/);
   });
 
+  it("switches when the first model sends chunks but none of the script", async () => {
+    // What Gemini did on 2026-12-25: something arrived early, then nothing for minutes.
+    const keepAlive = setInterval(() => {}, 50);
+    const empty = () =>
+      new ReadableStream<Part>({
+        start: (c) => {
+          c.enqueue({ type: "stream-start", warnings: [] });
+          c.enqueue({ type: "response-metadata", id: "r", modelId: "slow" });
+          c.enqueue({ type: "reasoning-start", id: "r1" });
+          c.enqueue({ type: "reasoning-delta", id: "r1", delta: "Thinking about the diff." });
+          c.enqueue({ type: "text-start", id: "t" });
+          c.enqueue({ type: "text-delta", id: "t", delta: "" });
+        },
+      });
+    const t0 = performance.now();
+    const m = chain(model("slow", empty), model("fast", answer));
+    expect((await m.generate(request)).object).toEqual(good());
+    clearInterval(keepAlive);
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(m.switched).toMatch(/^slow did not answer within \d+ seconds$/);
+  });
+
   it.each([
     ["a rejected key", () => Promise.reject(apiError(401)), /rejected the API key/],
     ["an unknown model", () => Promise.reject(apiError(404)), /no model "first"/],

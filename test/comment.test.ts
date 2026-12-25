@@ -173,6 +173,8 @@ describe("tokenLogin", () => {
       return tokenLogin(octokit);
     };
     expect(await login("ghs_installationtoken")).toBeUndefined();
+    // The Actions token's shape on 2026-12-25: ghs_ and two dots, which Octokit calls "app".
+    expect(await login("ghs_aaaa.bbbb.cccc")).toBeUndefined();
     expect(asked).toEqual([]);
     expect(await login("ghp_personaltoken")).toBe("sam");
     expect(asked).toEqual(["/user"]);

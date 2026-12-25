@@ -48,11 +48,15 @@ export const isOurs = (c: Listed, self?: string) =>
 
 /** The login behind the token, when it is a person's token. The Actions token has none. */
 export async function tokenLogin(octokit: Octokit): Promise<string | undefined> {
-  // Installation tokens, like the one Actions provides, belong to no user: /user answers
-  // 403, and Octokit logs that as if something were wrong.
-  const auth =
-    typeof octokit.auth === "function" ? await octokit.auth().catch(() => undefined) : undefined;
-  if ((auth as { tokenType?: string } | undefined)?.tokenType === "installation") return undefined;
+  // App and installation tokens, like the one Actions provides, belong to no user: /user
+  // answers 403, and Octokit logs that as if something were wrong. Since late 2026 the
+  // Actions token ("ghs_" with two dots) looks like a JWT, so Octokit calls it "app".
+  const auth = (
+    typeof octokit.auth === "function" ? await octokit.auth().catch(() => undefined) : undefined
+  ) as { tokenType?: string; token?: string } | undefined;
+  const kind = auth?.tokenType;
+  if (kind === "installation" || kind === "app" || auth?.token?.startsWith("ghs_"))
+    return undefined;
   try {
     return (await octokit.users.getAuthenticated()).data.login;
   } catch {
