@@ -2,17 +2,17 @@ import { type AnthropicLanguageModelOptions, createAnthropic } from "@ai-sdk/ant
 import { createGoogle } from "@ai-sdk/google";
 import {
   APICallError,
-  generateText,
   type LanguageModel,
   type ModelMessage,
   NoObjectGeneratedError,
   Output,
   RetryError,
+  streamText,
 } from "ai";
 import { Script } from "../schema.ts";
 import { ModelError, type ModelRequest, type ModelResult, type ScriptModel } from "./types.ts";
 
-type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["providerOptions"]>;
+type ProviderOptions = NonNullable<Parameters<typeof streamText>[0]["providerOptions"]>;
 
 /** Room for the scene list (about 2K tokens) plus thinking, which counts toward the limit. */
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -24,15 +24,23 @@ export class AiSdkModel implements ScriptModel {
   private readonly model: LanguageModel;
   private readonly provider: string;
   private readonly options: ProviderOptions;
+  private readonly timeoutMs: number;
 
-  constructor(name: string, provider: string, model: LanguageModel, options: ProviderOptions = {}) {
+  constructor(
+    name: string,
+    provider: string,
+    model: LanguageModel,
+    options: ProviderOptions = {},
+    timeoutMs = TIMEOUT_MS,
+  ) {
     this.name = name;
     this.provider = provider;
     this.model = model;
     this.options = options;
+    this.timeoutMs = timeoutMs;
   }
 
-  async generate(req: ModelRequest): Promise<ModelResult> {
+  async generate(req: ModelRequest, onPartial?: (draft: unknown) => void): Promise<ModelResult> {
     const messages: ModelMessage[] = [
       {
         role: "user",
@@ -53,26 +61,37 @@ export class AiSdkModel implements ScriptModel {
         { role: "user", content: req.previous.feedback },
       );
     }
+    // Streamed, so the voice can start on finished sentences while the rest is written.
+    // An API error (bad key, rate limit, overload after the retries) reaches only onError;
+    // the result then rejects with a generic NoOutputGeneratedError, so explain this one.
+    let failure: unknown;
     try {
-      const res = await generateText({
+      const res = streamText({
         model: this.model,
         instructions: req.system,
         messages,
         output: Output.object({ schema: Script }),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        timeout: TIMEOUT_MS,
+        timeout: this.timeoutMs,
         providerOptions: this.options,
+        onError: ({ error }) => {
+          failure ??= error;
+        },
       });
-      if (res.finishReason === "content-filter") throw refused(this.provider);
+      for await (const draft of res.partialOutputStream) onPartial?.(draft);
+      const object = await res.output;
+      const [finishReason, usage] = await Promise.all([res.finishReason, res.usage]);
+      if (finishReason === "content-filter") throw refused(this.provider);
       return {
-        object: res.output,
+        object,
         usage: {
-          inputTokens: res.usage.inputTokens ?? 0,
-          outputTokens: res.usage.outputTokens ?? 0,
-          cachedTokens: res.usage.inputTokenDetails?.cacheReadTokens ?? 0,
+          inputTokens: usage.inputTokens ?? 0,
+          outputTokens: usage.outputTokens ?? 0,
+          cachedTokens: usage.inputTokenDetails?.cacheReadTokens ?? 0,
         },
       };
     } catch (err) {
+      if (failure !== undefined) throw explain(failure, this.provider, this.name);
       if (NoObjectGeneratedError.isInstance(err)) {
         if (err.finishReason === "content-filter") throw refused(this.provider);
         if (err.finishReason === "length")

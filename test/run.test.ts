@@ -284,6 +284,37 @@ describe("run", () => {
     expect(events.indexOf("preview started")).toBeLessThan(events.indexOf("script done"));
   });
 
+  it("speaks finished sentences while the script is written, with the free voice only", async () => {
+    for (const paid of [false, true]) {
+      const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+      const said: string[] = [];
+      const speaker = {
+        speak: async (text: string) => {
+          said.push(text);
+          return { samples: new Float32Array(10), sampleRate: 1000 };
+        },
+      };
+      const voice = Object.assign(async () => speaker, paid ? { paid: true } : {});
+      let duringScript = -1;
+      const model: ScriptModel = {
+        name: "m",
+        generate: async (_req, onPartial) => {
+          onPartial?.(sampleScript());
+          await new Promise((ok) => setTimeout(ok, 20));
+          duringScript = said.length;
+          return {
+            object: sampleScript(),
+            usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
+          };
+        },
+      };
+      // The sample script does not fit this PR, so the run ends with a ScriptError.
+      await run({ ...t.base, model, voices: [voice] }).catch(() => {});
+      expect(duringScript, paid ? "paid voice" : "free voice").toBe(paid ? 0 : said.length);
+      expect(said.length > 0).toBe(!paid);
+    }
+  });
+
   it("stops the preview when the script fails", async () => {
     const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
     let signal: AbortSignal | undefined;

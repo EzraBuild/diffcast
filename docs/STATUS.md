@@ -1,6 +1,12 @@
 # Status
 
-Updated 2026-12-24. **Version 1.1.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+Updated 2026-12-25. **Version 1.1.0: built, reviewed, public and released as `v1`.** It has not run with a real API key yet.
+
+## Since 1.1.0 (on `main`, not released yet)
+
+| PR  | What                                                                                           | Measured                                                                                                                                                                                            |
+| --- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #66 | The AI's answer streams, and the free voice speaks finished sentences while it writes the rest | 13.2 s saved on GitHub's runner: 20.2 s of speech after the script became 6.7 s, with a stand-in model streaming the real ripgrep#3627 script at 200 characters a second (`scripts/early-bench.ts`) |
 
 ## Since 1.0.0
 
@@ -12,7 +18,7 @@ Updated 2026-12-24. **Version 1.1.0: built, reviewed, public and released as `v1
 | #60 | A push that changes no code keeps the video                           | No AI call (about $0.10 to $0.30) and no rendering for merges from main, reworded commits or re-runs                           |
 | #62 | Job summary on the run's page                                         | Result, comment link, and seconds per step                                                                                     |
 
-Speech (about 20 s) is now the longest step after the AI call. Its runtime already uses every core, and running it in two threads crashed, so it stays as it is.
+Speech (about 20 s) was the longest step after the AI call. Its runtime already uses every core, and running it in two threads crashed, so #66 moved most of it into the AI call instead.
 
 ## Site
 

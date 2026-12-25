@@ -7,6 +7,8 @@ on:
     paths:
       - "scripts/benchmark.ts"
       - "scripts/make.ts"
+      - "scripts/early-bench.ts"
+      - "src/script/models/ai-sdk.ts"
       - "test/fixtures/**"
       - "src/render/**"
       - "src/tts/**"
@@ -41,6 +43,8 @@ jobs:
         run: node scripts/make.ts BurntSushi/ripgrep#3627 test/fixtures/scripts/ripgrep-3627.json --out out/bench/real
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Speak while the script is written
+        run: node scripts/early-bench.ts test/fixtures/scripts/ripgrep-3627.json 200 5 out/bench/early.json
       - name: Summary
         if: always()
         run: |
@@ -48,6 +52,10 @@ jobs:
             echo '### Render benchmark'
             echo '```json'
             cat out/bench/timings.json
+            echo '```'
+            echo '### Speaking while the script is written'
+            echo '```json'
+            cat out/bench/early.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

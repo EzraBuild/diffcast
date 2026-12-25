@@ -1,5 +1,5 @@
 import { APICallError } from "ai";
-import { MockLanguageModelV4 } from "ai/test";
+import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import type { PullRequestContext } from "../src/context/types.ts";
@@ -420,49 +420,171 @@ describe("a usable script is never thrown away", () => {
 
 // ---- The AI SDK backend --------------------------------------------------------------------
 
-type Reply = Awaited<ReturnType<InstanceType<typeof MockLanguageModelV4>["doGenerate"]>>;
-const reply = (text: string, unified: Reply["finishReason"]["unified"] = "stop"): Reply => ({
-  content: text ? [{ type: "text", text }] : [],
-  finishReason: { unified, raw: undefined },
-  usage: {
-    inputTokens: { total: 1000, noCache: 200, cacheRead: 800, cacheWrite: undefined },
-    outputTokens: { total: 50, text: 50, reasoning: undefined },
-  },
-  warnings: [],
-});
-const request: ModelRequest = { system: "sys", context: "ctx", task: "go" };
-const backend = (r: () => Promise<Reply>) => {
-  const mock = new MockLanguageModelV4({ doGenerate: r });
-  return { mock, model: new AiSdkModel("test-model", "Anthropic", mock) };
+type Stream = Awaited<ReturnType<InstanceType<typeof MockLanguageModelV4>["doStream"]>>;
+type Part = Stream["stream"] extends ReadableStream<infer P> ? P : never;
+const usage = {
+  inputTokens: { total: 1000, noCache: 200, cacheRead: 800, cacheWrite: undefined },
+  outputTokens: { total: 50, text: 50, reasoning: undefined },
 };
+/** The answer in small pieces, the way a provider streams it. */
+const streamed = (text: string, unified: "stop" | "length" | "content-filter" = "stop"): Part[] => {
+  const parts: Part[] = [
+    { type: "stream-start", warnings: [] },
+    { type: "text-start", id: "t" },
+  ];
+  for (let i = 0; i < text.length; i += 9)
+    parts.push({ type: "text-delta", id: "t", delta: text.slice(i, i + 9) });
+  parts.push(
+    { type: "text-end", id: "t" },
+    { type: "finish", finishReason: { unified, raw: undefined }, usage },
+  );
+  return parts;
+};
+const request: ModelRequest = { system: "sys", context: "ctx", task: "go" };
+const backend = (
+  parts: () => Part[] | Promise<Part[]> | ReadableStream<Part>,
+  timeoutMs?: number,
+) => {
+  const mock = new MockLanguageModelV4({
+    doStream: async () => {
+      const p = await parts();
+      return { stream: p instanceof ReadableStream ? p : convertArrayToReadableStream(p) };
+    },
+  });
+  return { mock, model: new AiSdkModel("test-model", "Anthropic", mock, {}, timeoutMs) };
+};
+const apiError = (statusCode: number, isRetryable = false) =>
+  new APICallError({
+    message: "bad",
+    url: "https://x",
+    requestBodyValues: {},
+    statusCode,
+    isRetryable,
+  });
 
 describe("AiSdkModel", () => {
   it("returns the object and token use, and marks the PR for caching", async () => {
-    const { mock, model } = backend(async () => reply(JSON.stringify(good())));
+    const { mock, model } = backend(() => streamed(JSON.stringify(good())));
     const res = await model.generate(request);
     expect(res.object).toEqual(good());
     expect(res.usage).toEqual({ inputTokens: 1000, outputTokens: 50, cachedTokens: 800 });
-    const prompt = JSON.stringify(mock.doGenerateCalls[0]?.prompt);
+    const prompt = JSON.stringify(mock.doStreamCalls[0]?.prompt);
     expect(prompt).toContain('"cacheControl":{"type":"ephemeral"}');
   });
 
+  it("shows the answer as it grows", async () => {
+    const { model } = backend(() => streamed(JSON.stringify(good())));
+    const drafts: unknown[] = [];
+    await model.generate(request, (d) => drafts.push(structuredClone(d)));
+    expect(drafts.length).toBeGreaterThan(10);
+    expect(drafts.at(-1)).toEqual(good());
+    const said = drafts.map((d) => JSON.stringify(d).length);
+    expect(said).toEqual([...said].sort((a, b) => a - b));
+  });
+
   it("keeps the PR text first on a repair turn, so the cache still matches", async () => {
-    const { mock, model } = backend(async () => reply(JSON.stringify(good())));
+    const { mock, model } = backend(() => streamed(JSON.stringify(good())));
     await model.generate({ ...request, previous: { output: { a: 1 }, feedback: "fix it" } });
-    const roles = mock.doGenerateCalls[0]?.prompt.map((m) => m.role);
+    const roles = mock.doStreamCalls[0]?.prompt.map((m) => m.role);
     expect(roles).toEqual(["system", "user", "assistant", "user"]);
   });
 
   it("hands back malformed output for repair instead of throwing", async () => {
-    const { model } = backend(async () => reply('{"scenes": 1}'));
+    const { model } = backend(() => streamed('{"scenes": 1}'));
     expect((await model.generate(request)).object).toEqual({ scenes: 1 });
   });
 
   it("explains refusals and cut-off answers", async () => {
-    const refusal = backend(async () => reply("", "content-filter"));
+    const refusal = backend(() => streamed("", "content-filter"));
     await expect(refusal.model.generate(request)).rejects.toThrow(/declined/);
-    const cut = backend(async () => reply('{"summary": "a', "length"));
+    const cut = backend(() => streamed('{"summary": "a', "length"));
     await expect(cut.model.generate(request)).rejects.toThrow(/ran out of room/);
+  });
+
+  it("explains API errors, which a stream reports only to its error callback", async () => {
+    const key = backend(() => Promise.reject(apiError(401)));
+    await expect(key.model.generate(request)).rejects.toThrow(/rejected the API key/);
+    const missing = backend(() => Promise.reject(apiError(404)));
+    await expect(missing.model.generate(request)).rejects.toThrow(/no model "test-model"/);
+    // Overloaded in the middle of the answer: not a malformed script to repair.
+    const midway = backend(() => [
+      ...streamed('{"summary": "half').slice(0, 3),
+      { type: "error", error: apiError(529) },
+    ]);
+    await expect(midway.model.generate(request)).rejects.toThrow(/having problems/);
+  });
+
+  it("gives up on a silent provider at the time limit", async () => {
+    const silent = new ReadableStream<Part>({
+      start: (c) => c.enqueue({ type: "stream-start", warnings: [] }),
+    });
+    const keepAlive = setInterval(() => {}, 50);
+    const { model } = backend(() => silent, 200);
+    await expect(model.generate(request)).rejects.toThrow(/did not answer within/);
+    clearInterval(keepAlive);
+  });
+
+  it("reads Anthropic's real stream format, thinking included", async () => {
+    const answer = JSON.stringify(good());
+    const event = (data: Record<string, unknown>) =>
+      `event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`;
+    const events = [
+      event({
+        type: "message_start",
+        message: {
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-opus-5-5",
+          content: [],
+          stop_reason: null,
+          usage: {
+            input_tokens: 200,
+            cache_read_input_tokens: 800,
+            cache_creation_input_tokens: 0,
+            output_tokens: 1,
+          },
+        },
+      }),
+      event({
+        type: "content_block_start",
+        index: 0,
+        content_block: { type: "thinking", thinking: "", signature: "" },
+      }),
+      event({
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "signature_delta", signature: "sig" },
+      }),
+      event({ type: "content_block_stop", index: 0 }),
+      event({ type: "content_block_start", index: 1, content_block: { type: "text", text: "" } }),
+      ...(answer.match(/.{1,40}/gs) ?? []).map((text) =>
+        event({ type: "content_block_delta", index: 1, delta: { type: "text_delta", text } }),
+      ),
+      event({ type: "content_block_stop", index: 1 }),
+      event({
+        type: "message_delta",
+        delta: { stop_reason: "end_turn", stop_sequence: null },
+        usage: { output_tokens: 700 },
+      }),
+      event({ type: "message_stop" }),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(events.join(""), {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        }),
+    );
+    const drafts: unknown[] = [];
+    const res = await anthropicModel("claude-opus-5-5", "k").generate(request, (d) =>
+      drafts.push(d),
+    );
+    vi.unstubAllGlobals();
+    expect(res.object).toEqual(good());
+    expect(res.usage).toEqual({ inputTokens: 1000, outputTokens: 700, cachedTokens: 800 });
+    expect(drafts.length).toBeGreaterThan(5);
   });
 
   it("turns API errors into advice without leaking the request", () => {

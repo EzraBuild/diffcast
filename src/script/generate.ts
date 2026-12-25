@@ -32,8 +32,14 @@ export class ScriptError extends Error {
 export async function generateScript(
   model: ScriptModel,
   ctx: PullRequestContext,
-  opts: { maxRepairs?: number } = {},
+  opts: {
+    maxRepairs?: number;
+    /** Each draft as it is written (`done` false) and when it is complete (`done` true). */
+    onDraft?: (draft: unknown, done: boolean) => void;
+  } = {},
 ): Promise<GenerateResult> {
+  const { onDraft } = opts;
+  const watch = onDraft && ((draft: unknown) => onDraft(draft, false));
   const maxTurns = 1 + (opts.maxRepairs ?? 2);
   const prompt = formatContext(ctx);
   const base = { system: SYSTEM_PROMPT, context: wrapContext(prompt.text), task: TASK };
@@ -46,13 +52,14 @@ export async function generateScript(
   for (let turn = 1; turn <= maxTurns; turn++) {
     let res: Awaited<ReturnType<ScriptModel["generate"]>>;
     try {
-      res = await model.generate(previous ? { ...base, previous } : base);
+      res = await model.generate(previous ? { ...base, previous } : base, watch);
     } catch (err) {
       // A failed repair turn (rate limit, timeout) still leaves an earlier draft to prune.
       if (!best) throw err;
       history.push([`turn ${turn} failed: ${err instanceof Error ? err.message : String(err)}`]);
       break;
     }
+    onDraft?.(res.object, true);
     usage.inputTokens += res.usage.inputTokens;
     usage.outputTokens += res.usage.outputTokens;
     usage.cachedTokens += res.usage.cachedTokens;

@@ -3,7 +3,8 @@ import { ElevenLabs } from "./elevenlabs.ts";
 import { Kokoro } from "./kokoro.ts";
 import type { Speaker } from "./narrate.ts";
 
-export type VoiceLoader = () => Promise<Speaker>;
+/** Loads a voice. `paid` voices bill per character, so nothing is spoken on a guess. */
+export type VoiceLoader = (() => Promise<Speaker>) & { readonly paid?: boolean };
 
 /**
  * Starts loading the first voice now, so it is ready when the script is. The others load
@@ -24,5 +25,6 @@ export function voicesFor(
 ): VoiceLoader[] {
   const { voice, elevenlabsApiKey: key, elevenlabsVoice: paid } = inputs;
   const free = () => Kokoro.load(voice);
-  return key || paid ? [async () => new ElevenLabs(key, paid, log), free] : [free];
+  const eleven = Object.assign(async () => new ElevenLabs(key, paid, log), { paid: true });
+  return key || paid ? [eleven, free] : [free];
 }
