@@ -101,7 +101,7 @@ In a private repository only people with access can open the media.
 
 - **Time:** 2 to 3 minutes on a free runner.
 - **Money:** GitHub minutes and the AI call: about 15,000 to 45,000 tokens in and 2,000 to 5,000 out per video, so roughly $0.10 to $0.30 with the default Claude model. The voice and rendering are free.
-- **Language:** narration is in English.
+- **Language:** narration is in English. Code, names and titles in Chinese, Japanese or Korean are shown; on a runner without a font for them (like GitHub's Ubuntu runner), each such video downloads one first (16 MB).
 - **AI can be wrong.** The checks catch invented names and numbers, not every misreading. Review the code.
 
 ## Development
@@ -123,6 +123,7 @@ Diffcast is MIT. It doesn't use Remotion, whose license asks companies of four o
 
 - Kokoro-82M voice model and `kokoro-js`: Apache-2.0. Its text-to-phonemes step uses `phonemizer`, which contains eSpeak NG (GPL-3.0)
 - Geist and Geist Mono fonts: SIL Open Font License 1.1 (in `assets/fonts`)
+- Noto Sans Mono CJK SC: SIL Open Font License 1.1. Downloaded (16 MB, from a pinned commit of Google's `notofonts/noto-cjk`, hash-checked) only when a video shows Chinese, Japanese or Korean text and the runner has no font for it, as GitHub's Ubuntu runner doesn't
 - FFmpeg, through `ffmpeg-static`: GPL-3.0. It is downloaded at install time and run as a separate program
 - Shiki, `@napi-rs/canvas`, Octokit, Zod and ONNX Runtime: MIT. The Vercel AI SDK and Transformers.js: Apache-2.0
 

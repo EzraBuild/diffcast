@@ -1,7 +1,7 @@
 import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import type { StoryScene } from "./story.ts";
 import { clampLines, drawMono, drawRich, layoutRich, phrase, type TextStyle } from "./text.ts";
-import { LAYOUT as L, type Palette, VIDEO } from "./theme.ts";
+import { font, LAYOUT as L, type Palette, VIDEO } from "./theme.ts";
 import type { TimedScene, Timeline } from "./timeline.ts";
 
 const W = VIDEO.width;
@@ -76,7 +76,7 @@ export class Frame {
     const number = ` #${info.number}`;
     let repo = info.repo;
     const fits = (s: string) => {
-      ctx.font = '500 20px "Geist Mono"';
+      ctx.font = font(500, 20, "mono");
       return ctx.measureText(s + number).width <= room;
     };
     if (!fits(repo)) repo = repo.split("/").pop() ?? repo;

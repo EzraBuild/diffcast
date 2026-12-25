@@ -56,7 +56,15 @@ export const PALETTES: Record<ThemeName, Palette> = {
   },
 };
 
-export const FONTS = { sans: "Geist", mono: "Geist Mono" } as const;
+/** `cjk` draws Chinese, Japanese and Korean, which Geist lacks. It is loaded only when needed. */
+export const FONTS = { sans: "Geist", mono: "Geist Mono", cjk: "Noto Sans Mono CJK SC" } as const;
+
+/**
+ * A canvas font string. The CJK family comes second, so it draws only the glyphs Geist
+ * lacks; when it isn't loaded the system's fonts are tried, as before.
+ */
+export const font = (weight: number, size: number, kind: "sans" | "mono" = "sans"): string =>
+  `${weight} ${size}px "${FONTS[kind]}", "${FONTS.cjk}"`;
 
 /** The grid every scene sits on. */
 export const LAYOUT = {

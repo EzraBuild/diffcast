@@ -245,6 +245,13 @@ describe("run", () => {
     expect(t.last()).toContain("captions only");
   });
 
+  it("says when some characters may show as boxes", async () => {
+    const t = setup();
+    await run({ ...t.base, render: async () => video({ fontProblem: "HTTP 404" }) });
+    expect(t.last()).toContain("some Chinese, Japanese or Korean characters may show as boxes");
+    expect(t.warnings.join()).toContain("HTTP 404");
+  });
+
   it("says why the paid voice was not used", async () => {
     const t = setup();
     await run({ ...t.base, render: async () => video({ voiceChanged: "the key was rejected" }) });

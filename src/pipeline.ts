@@ -4,8 +4,9 @@ import type { PromptContext } from "./context/format.ts";
 import type { PullRequestContext } from "./context/types.ts";
 import type { PreviewShots } from "./preview/capture.ts";
 import { encodeGif, muxSegments } from "./render/ffmpeg.ts";
+import { cjkFont } from "./render/fonts.ts";
 import { renderSegments } from "./render/parallel.ts";
-import { withPreview } from "./render/story.ts";
+import { type Story, withPreview } from "./render/story.ts";
 import { phrase } from "./render/text.ts";
 import { type ThemeName, VIDEO } from "./render/theme.ts";
 import { buildTimeline, estimateSpeech, type Timeline } from "./render/timeline.ts";
@@ -33,6 +34,8 @@ export interface VideoResult {
   silent?: string;
   /** Set when the first voice failed and another one read the script, with the reason. */
   voiceChanged?: string;
+  /** Set when some characters may show as boxes, with the reason. */
+  fontProblem?: string;
   /** Seconds spent in each step. */
   timings: Record<string, number>;
 }
@@ -79,6 +82,13 @@ export function previewCuts(timeline: Timeline): Array<[number, number]> {
   return cuts;
 }
 
+/** Everything the video may draw as text, to find characters Geist lacks. */
+export function videoTexts(script: Story, ctx: PullRequestContext, shown: PromptContext): string[] {
+  const rows = [...shown.shown.values()].flatMap((h) => h.rows.map((r) => r.text));
+  const pr = [ctx.title, ctx.author, ctx.headRef, ctx.baseRef];
+  return [JSON.stringify(script), ...pr, ...ctx.files.map((f) => f.path), ...rows];
+}
+
 /** Speaks the script, draws every frame, and writes the MP4 and its GIF preview. */
 export async function makeVideo(input: VideoInput): Promise<VideoResult> {
   const { ctx, shown, outDir, theme, preview, log = () => {} } = input;
@@ -116,12 +126,13 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
     await writeWav(audioPath, mixTrack(narration, timeline), narration.sampleRate);
   }
 
+  const glyphs = await cjkFont(videoTexts(script, ctx, shown), log);
   const videoPath = join(outDir, "diffcast.mp4");
   await timed("render", async () => {
     const chapterFile = join(outDir, "chapters.txt");
     await writeFile(chapterFile, ffmetadata(chapters, timeline.duration));
     const frames = Math.ceil(timeline.duration * VIDEO.fps);
-    const film = { timeline, ctx, shown, theme, preview };
+    const film = { timeline, ctx, shown, theme, preview, fonts: glyphs.paths };
     const segments = await renderSegments(film, frames, outDir);
     await muxSegments({ segments, audioPath, chapterFile, outPath: videoPath });
     await Promise.all(segments.map((s) => rm(s, { force: true })));
@@ -139,6 +150,7 @@ export async function makeVideo(input: VideoInput): Promise<VideoResult> {
     timings,
   };
   if (failures.length) result[narration ? "voiceChanged" : "silent"] = failures.join("; ");
+  if (glyphs.problem) result.fontProblem = glyphs.problem;
   return result;
 }
 

@@ -1,5 +1,5 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import { FONTS } from "./theme.ts";
+import { font } from "./theme.ts";
 
 export interface TextStyle {
   size: number;
@@ -54,7 +54,7 @@ const CODE_SCALE = 0.9;
 export function setFont(ctx: SKRSContext2D, style: TextStyle, code = false): void {
   const size = code ? style.size * CODE_SCALE : style.size;
   const weight = code ? Math.min(500, style.weight ?? 400) : (style.weight ?? 400);
-  ctx.font = `${weight} ${size}px "${code ? FONTS.mono : FONTS.sans}"`;
+  ctx.font = font(weight, size, code ? "mono" : "sans");
   ctx.letterSpacing = `${code ? size * -0.02 : size * (style.tracking ?? 0)}px`;
 }
 
@@ -163,7 +163,7 @@ export function drawMono(
   color: string,
   { size = 18, align = "left", weight = 400 }: LabelOptions = {},
 ): number {
-  ctx.font = `${weight} ${size}px "${FONTS.mono}"`;
+  ctx.font = font(weight, size, "mono");
   ctx.letterSpacing = "0px";
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
@@ -176,7 +176,7 @@ export function drawMono(
 
 /** Shortens a path from the left so the file name stays visible: "…/auth/login.ts". */
 export function fitPath(ctx: SKRSContext2D, path: string, maxWidth: number, size = 18): string {
-  ctx.font = `400 ${size}px "${FONTS.mono}"`;
+  ctx.font = font(400, size, "mono");
   ctx.letterSpacing = "0px";
   if (ctx.measureText(path).width <= maxWidth) return path;
   const parts = path.split("/");

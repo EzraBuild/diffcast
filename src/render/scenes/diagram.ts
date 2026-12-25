@@ -2,7 +2,7 @@ import type { SKRSContext2D } from "@napi-rs/canvas";
 import type { Scene } from "../../script/schema.ts";
 import { drawHeadline, easeOut } from "../frame.ts";
 import { drawMono, fitPath } from "../text.ts";
-import { LAYOUT as L } from "../theme.ts";
+import { font, LAYOUT as L } from "../theme.ts";
 import type { PrepareScene } from "./types.ts";
 
 export interface Box {
@@ -138,7 +138,7 @@ export function route(a: Box, b: Box, boxes: Box[]): Route {
  */
 export function fitLabel(ctx: SKRSContext2D, text: string, room: number) {
   for (const size of [19, 16]) {
-    ctx.font = `400 ${size}px "Geist Mono"`;
+    ctx.font = font(400, size, "mono");
     const width = (s: string) => ctx.measureText(s).width;
     const lines: string[] = [];
     for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -222,7 +222,7 @@ export const prepareDiagram: PrepareScene = ({ timed, palette: p }) => {
         labels.push(() => {
           ctx.globalAlpha = alpha * part;
           const { lines, size } = fitLabel(ctx, e.label.replaceAll("`", ""), path.room);
-          ctx.font = `400 ${size}px "Geist Mono"`;
+          ctx.font = font(400, size, "mono");
           const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20;
           const lh = size * 1.35;
           const h = lines.length * lh + 12;
@@ -244,10 +244,10 @@ export const prepareDiagram: PrepareScene = ({ timed, palette: p }) => {
       ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
       // A smaller size before a cut name: "…fyPassword" says less than a smaller word.
       let size = 24;
-      ctx.font = `500 ${size}px "Geist Mono"`;
+      ctx.font = font(500, size, "mono");
       while (size > 18 && ctx.measureText(b.label).width > b.w - 32) {
         size -= 1;
-        ctx.font = `500 ${size}px "Geist Mono"`;
+        ctx.font = font(500, size, "mono");
       }
       const label = fitPath(ctx, b.label, b.w - 32, size);
       drawMono(ctx, label, b.x + b.w / 2, b.y + b.h / 2, p.fg, {

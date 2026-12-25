@@ -41,6 +41,8 @@ export interface FilmInput {
   theme?: ThemeName | undefined;
   /** Needed when the story has a ui scene. */
   preview?: PreviewShots | undefined;
+  /** Font files to load first, such as the CJK font. */
+  fonts?: string[] | undefined;
 }
 
 export async function createFilm({
@@ -49,8 +51,9 @@ export async function createFilm({
   shown,
   theme,
   preview,
+  fonts,
 }: FilmInput): Promise<Film> {
-  registerFonts();
+  registerFonts(fonts);
   const palette = PALETTES[theme ?? "dark"];
   const frame = new Frame(palette, timeline, pr);
   const draws: DrawScene[] = [];

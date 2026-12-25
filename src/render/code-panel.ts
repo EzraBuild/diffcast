@@ -1,7 +1,7 @@
 import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import { createHighlighter, type Highlighter } from "shiki";
 import type { HunkLine } from "../context/types.ts";
-import { FONTS, type Palette } from "./theme.ts";
+import { font, type Palette } from "./theme.ts";
 
 export interface Token {
   text: string;
@@ -74,7 +74,7 @@ export interface CodePanel {
 /** Draws the whole hunk once; each frame then only crops and scales it. */
 export function renderCodePanel(rows: HunkLine[], tokens: Token[][], width: number, p: Palette) {
   const probe = createCanvas(8, 8).getContext("2d");
-  probe.font = `400 ${CODE_PX}px "${FONTS.mono}"`;
+  probe.font = font(400, CODE_PX, "mono");
   const charW = probe.measureText("0").width;
   // Wide enough for the longest line number: 10000 and up don't fit the default.
   const digits = Math.max(
@@ -109,7 +109,7 @@ export function renderCodePanel(rows: HunkLine[], tokens: Token[][], width: numb
   ctx.fillStyle = p.panel;
   ctx.fillRect(0, 0, w, h);
   ctx.textBaseline = "middle";
-  ctx.font = `400 ${CODE_PX}px "${FONTS.mono}"`;
+  ctx.font = font(400, CODE_PX, "mono");
   rows.forEach((row, i) => {
     const y = i * ROW_H + ROW_H / 2 + 1;
     if (row.kind !== "ctx") {
