@@ -104,14 +104,32 @@ describe("cjkFont", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it("tries again when the server fails for a moment", async () => {
+    const dir = await temp();
+    let calls = 0;
+    vi.stubGlobal("fetch", async () =>
+      ++calls === 1 ? new Response(null, { status: 503 }) : new Response(bytes),
+    );
+    const res = await cjkFont(["用户"], () => {}, { dir, source, draws: () => false, retryMs: 1 });
+    expect(res).toEqual({ paths: [join(dir, CJK_FONT.file)] });
+    expect(calls).toBe(2);
+    await rm(dir, { recursive: true, force: true });
+  });
+
   it("explains a failed download", async () => {
     const dir = await temp();
-    fetchOnce(null, 404);
-    const res = await cjkFont(["로그인"], () => {}, { dir, source, draws: () => false });
+    const calls = fetchOnce(null, 404);
+    const res = await cjkFont(["로그인"], () => {}, {
+      dir,
+      source,
+      draws: () => false,
+      retryMs: 1,
+    });
     expect(res).toEqual({
       paths: [],
       problem: "the font for Chinese, Japanese and Korean failed to download: HTTP 404",
     });
+    expect(calls).toHaveLength(1);
     await rm(dir, { recursive: true, force: true });
   });
 
