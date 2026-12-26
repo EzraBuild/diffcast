@@ -27,3 +27,12 @@ Does the video tell the truth, and would a reviewer follow it? Target: at least 
 - Gemini has not been evaluated.
 
 Rerun with `node eval/run.ts --fresh` (about 15 minutes), then `node eval/check-judge.ts`.
+
+To grade another writer without touching these results, give it its own folder. For Gemini, with `GOOGLE_GENERATIVE_AI_API_KEY` in `.env.local`:
+
+```sh
+DIFFCAST_PROVIDER=google DIFFCAST_MODEL=gemini-3.5-flash-lite DIFFCAST_FALLBACK_MODEL=none \
+  node eval/run.ts --out docs/eval/gemini-3.5-flash-lite
+```
+
+`DIFFCAST_FALLBACK_MODEL=none` matters: a script that a backup model wrote is not counted.
