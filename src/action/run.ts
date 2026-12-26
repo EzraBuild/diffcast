@@ -216,7 +216,6 @@ export async function run(r: RunInput): Promise<Outcome> {
     r.warn(`The video has captions but no voice: ${video.silent}`);
     notes.push("no voice this time, captions only");
   }
-  if (switched) notes.push(`written by ${by}, because ${switched}`);
   if (video.fontProblem) {
     r.warn(`Some characters may show as boxes: ${video.fontProblem}`);
     notes.push("some Chinese, Japanese or Korean characters may show as boxes");
@@ -235,6 +234,7 @@ export async function run(r: RunInput): Promise<Outcome> {
         videoBytes: video.videoBytes,
         media,
         model: by,
+        switched,
         version: VERSION,
         command: inputs.command,
         notes,

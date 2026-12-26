@@ -66,6 +66,8 @@ export interface BodyInput {
   videoBytes: number;
   media: Media;
   model: string;
+  /** Why a backup model wrote the script, when one did. */
+  switched?: string | undefined;
   version: string;
   command: string;
   notes: string[];
@@ -110,7 +112,7 @@ export function videoBody(b: BodyInput): string {
     lines.push("", "</details>", "");
   }
   const foot = [
-    `Made for \`${b.ctx.headSha.slice(0, 7)}\` by Diffcast ${b.version} with ${b.model}`,
+    `Made for \`${b.ctx.headSha.slice(0, 7)}\` by Diffcast ${b.version} with ${b.model}${b.switched ? `, because ${safeText(b.switched)}` : ""}`,
     `comment \`${b.command}\` to remake it`,
     "AI can be wrong, so check the code",
     ...b.notes,

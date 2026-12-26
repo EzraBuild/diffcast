@@ -134,6 +134,20 @@ describe("videoBody", () => {
     expect(body).toContain("for `0123456`");
   });
 
+  it("names a backup model once, with the reason, next to the model", () => {
+    const body = videoBody(
+      input({
+        model: "gemini-3.5-flash-lite",
+        switched: "gemini-3.8-flash was overloaded (HTTP 503)",
+      }),
+    );
+    expect(body).toContain(
+      "with gemini-3.5-flash-lite, because gemini-3.8-flash was overloaded (HTTP 503) · comment",
+    );
+    expect(body.match(/gemini-3\.5-flash-lite/g)).toHaveLength(1);
+    expect(videoBody(input())).toContain("with claude-opus-5-5 · comment");
+  });
+
   it("puts what the voice says under each chapter", () => {
     const body = videoBody(input());
     expect(body).toContain("<summary>Chapters and transcript</summary>");
