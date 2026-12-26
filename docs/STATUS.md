@@ -9,6 +9,16 @@ Updated 2026-12-25. **Version 1.3.0: built, reviewed, public and released as `v1
 - **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB.
 - **After the 1.3.0 fixes**, on the default model: `gemini-3.8-flash` was still overloaded, `gemini-3.5-flash-lite` took over and wrote the script in 14 s, the voice model came from the cache, 5 of 5 sentences were spoken while it wrote, and the whole job took 57 s. A push with no code change kept the video in 14 s.
 
+## Since 1.3.0 (on `main`, not released yet)
+
+| PR  | What                                                                                                         | Measured                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| #88 | A warm run says whether it really saves the voice model: already cached, saved next, or not from this branch | On a demo branch with the model cached: "from the cache… Nothing new to save", and the save step was skipped |
+| #91 | `eval/run.ts --out <folder>` grades another writer without touching Claude's results                         | Ready for Gemini; needs a key in `.env.local`                                                                |
+| #93 | The comment footer names a backup model once, with the reason next to it                                     | Test in `test/publish.test.ts`                                                                               |
+
+The GIF in the demo PR #4 comment loads: GitHub's own HTML of that comment, opened in Chrome, shows it at 800×450. That comment also shows the backup model's weak spot: one chapter says only "Run the test suite to verify all checks pass". The Gemini eval will show how often that happens.
+
 ## 1.3.0
 
 | PR  | What                                                                                                                                                                                 | Measured                                                                                                                                    |
@@ -68,7 +78,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 | Clarity, 20 real PRs                      | at least 4 / 5  | **4.10**                                                                                               |
 | Trigger to comment, free runner           | under 5 minutes | **about 2:40** at most: 81 to 142 s measured (81 s on the 1.0.0 code), plus 20 to 50 s for the AI call |
 | Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                                      |
-| GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). Not yet seen by eye in a signed-in browser            |
+| GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). GitHub's HTML of the demo comment shows it (800×450)  |
 | Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                                   |
 | Tests pass                                | yes             | 343 unit and end-to-end tests in CI                                                                    |
 
@@ -95,6 +105,6 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 
 1. **Pick the name.** `diffcast` is taken on npm by a dead tool with the same idea. Nothing needs npm, so keeping it is possible.
 2. **Test Claude**: add a repository secret `ANTHROPIC_API_KEY` to the demo repo, from https://console.anthropic.com/settings/keys (about $0.10 to $0.30 a video), and comment `/diffcast` on a demo PR. Gemini already ran live.
-3. **Rotate the demo's Gemini key** (`GOOGLE_GENERATIVE_AI_API_KEY`) at https://aistudio.google.com/apikey, as planned.
-4. **Watch and listen** to the videos on [demo PR #4](https://github.com/EzraBuild/diffcast-demo/pull/4). Is the voice good enough? Does the GIF show in the comment?
+3. **Rotate the demo's Gemini key** (`GOOGLE_GENERATIVE_AI_API_KEY`) at https://aistudio.google.com/apikey, as planned. Put the new key in the demo repo's secrets and in `.env.local` here too: then I can grade `gemini-3.5-flash-lite` on the 20 eval PRs (free tier).
+4. **Watch and listen** to the videos on [demo PR #4](https://github.com/EzraBuild/diffcast-demo/pull/4). Is the voice good enough?
 5. **Decide about launching**: `docs/launch/README.md` has the steps.
