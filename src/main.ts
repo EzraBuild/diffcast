@@ -10,7 +10,7 @@ import { canWrite } from "./action/permission.ts";
 import { run } from "./action/run.ts";
 import { onStop } from "./action/stop.ts";
 import { jobSummary } from "./action/summary.ts";
-import { warmVoice } from "./action/warm.ts";
+import { cacheState, warmNote, warmVoice } from "./action/warm.ts";
 import { safeText } from "./publish/body.ts";
 import { createModel } from "./script/models/index.ts";
 import { VERSION } from "./version.ts";
@@ -36,10 +36,11 @@ async function skip(reason: string, explain?: string): Promise<void> {
 /** Loads the voice model for the cache step that follows. No PR, no comment, no AI call. */
 async function warm(inputs: Inputs): Promise<void> {
   const { seconds, dir } = await warmVoice(inputs.voice);
-  core.info(`Voice model ready in ${seconds} s (${dir}). The next step saves it to the cache.`);
+  const note = warmNote(seconds, dir, cacheState());
+  if (note.warn) core.warning(note.log);
+  else core.info(note.log);
   core.setOutput("status", "warmed");
-  const note = `Loaded the voice model in ${seconds} s, for the cache. Videos then skip the 326 MB download.`;
-  await core.summary.addHeading("Diffcast", 3).addRaw(note, true).write();
+  await core.summary.addHeading("Diffcast", 3).addRaw(note.summary, true).write();
 }
 
 /**
