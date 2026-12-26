@@ -4,8 +4,10 @@
  *   node eval/run.ts            finishes what is missing, then writes docs/eval/results.md
  *   node eval/run.ts --fresh    starts over
  *   node eval/run.ts --report   only rebuilds the report
+ *   --out docs/eval/gemini      writes there instead, so another writer keeps its own results
  *
- * Needs `gh` and the `claude` CLI, or an API key in .env.local for the writer.
+ * Needs `gh` and the `claude` CLI, or an API key in .env.local for the writer. The model is
+ * DIFFCAST_MODEL; set DIFFCAST_FALLBACK_MODEL=none so a busy model isn't graded as another.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,7 +35,9 @@ interface Result extends Entry {
   judgement: Judgement;
 }
 
-const DIR = "docs/eval";
+const out = process.argv.indexOf("--out");
+const DIR = out > 0 ? (process.argv[out + 1] ?? "") : "docs/eval";
+if (!DIR) throw new Error("--out needs a folder");
 const RAW = join(DIR, "raw");
 const slug = (pr: string) => pr.replace(/^[^/]+\//, "").replace("#", "-");
 const entries = JSON.parse(await readFile("eval/prs.json", "utf8")) as Entry[];
@@ -50,6 +54,7 @@ async function one(e: Entry): Promise<void> {
   const t0 = performance.now();
   const res = await generateScript(model, ctx);
   const seconds = Math.round((performance.now() - t0) / 1000);
+  if (model.switched) throw new Error(`${model.name} wrote it because ${model.switched}`);
   const judgement = await judge(ctx, res.script);
   const result: Result = {
     ...e,
