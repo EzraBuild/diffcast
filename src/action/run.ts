@@ -9,7 +9,7 @@ import { capturePreview } from "../preview/capture.ts";
 import { attach, canAttach, FREE_VIDEO_LIMIT } from "../publish/attach.ts";
 import { failedVideoBody, type Media, textOnlyBody, videoBody } from "../publish/body.ts";
 import { publishToRef } from "../publish/ref.ts";
-import { generateScript } from "../script/generate.ts";
+import { draftLines, generateScript } from "../script/generate.ts";
 import type { ScriptModel } from "../script/models/types.ts";
 import { Script } from "../script/schema.ts";
 import { validateScript } from "../script/validate.ts";
@@ -77,8 +77,7 @@ async function writeScript(
   r.log(
     `script: ${res.turns} turn(s), ${u.inputTokens} tokens in (${u.cachedTokens} cached), ${u.outputTokens} out`,
   );
-  for (const [i, problems] of res.history.entries())
-    for (const p of problems) r.log(`  draft ${i + 1} fixed: ${p}`);
+  for (const line of draftLines(res)) r.log(line);
   for (const c of res.cut) r.warn(`Cut from the video because the PR does not support it: ${c}`);
   return { script: res.script, shown: res.prompt, by: model.name, switched: model.switched };
 }

@@ -12,6 +12,8 @@ export interface GenerateResult {
   usage: Usage;
   /** What each turn got wrong, for the log and the eval. The last is empty when all passed. */
   history: string[][];
+  /** How long each turn took and what it wrote, thinking included, to see where time went. */
+  drafts: { seconds: number; outputTokens: number }[];
   /** Claims cut because they still failed after the repairs. */
   cut: string[];
 }
@@ -23,6 +25,17 @@ export class ScriptError extends Error {
     super(`The script did not pass the accuracy checks: ${problems.slice(0, 3).join("; ")}`);
     this.problems = problems;
   }
+}
+
+/** One line per turn for the log: its time, its tokens, and what the checks found. */
+export function draftLines(res: Pick<GenerateResult, "history" | "drafts">): string[] {
+  return res.history.flatMap((problems, i) => {
+    const d = res.drafts[i];
+    const took = d ? `${d.seconds} s, ${d.outputTokens} tokens out, ` : "";
+    const n = problems.length;
+    const found = n === 0 ? "passed" : n === 1 ? "1 problem" : `${n} problems`;
+    return [`  draft ${i + 1}: ${took}${found}`, ...problems.map((p) => `    ${p}`)];
+  });
 }
 
 /**
@@ -45,21 +58,26 @@ export async function generateScript(
   const base = { system: SYSTEM_PROMPT, context: wrapContext(prompt.text), task: TASK };
   const usage: Usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
   const history: string[][] = [];
+  const drafts: GenerateResult["drafts"] = [];
 
   /** The draft with the fewest problems; a repair can make things worse. */
   let best: { script: Script; problems: Problem[] } | undefined;
   let previous: { output: unknown; feedback: string } | undefined;
   for (let turn = 1; turn <= maxTurns; turn++) {
     let res: Awaited<ReturnType<ScriptModel["generate"]>>;
+    const t0 = performance.now();
+    const seconds = () => Math.round((performance.now() - t0) / 100) / 10;
     try {
       res = await model.generate(previous ? { ...base, previous } : base, watch);
     } catch (err) {
+      drafts.push({ seconds: seconds(), outputTokens: 0 });
       // A failed repair turn (rate limit, timeout) still leaves an earlier draft to prune.
       if (!best) throw err;
       history.push([`turn ${turn} failed: ${err instanceof Error ? err.message : String(err)}`]);
       break;
     }
     onDraft?.(res.object, true);
+    drafts.push({ seconds: seconds(), outputTokens: res.usage.outputTokens });
     usage.inputTokens += res.usage.inputTokens;
     usage.outputTokens += res.usage.outputTokens;
     usage.cachedTokens += res.usage.cachedTokens;
@@ -74,7 +92,8 @@ export async function generateScript(
     const messages = problems.map((p) => p.message);
     history.push(messages);
     if (script) {
-      if (problems.length === 0) return { script, prompt, turns: turn, usage, history, cut: [] };
+      if (problems.length === 0)
+        return { script, prompt, turns: turn, usage, history, drafts, cut: [] };
       if (!best || problems.length < best.problems.length) best = { script, problems };
     }
     previous = { output: res.object, feedback: repairFeedback(messages) };
@@ -92,7 +111,15 @@ export async function generateScript(
       if (script) cut.push(...problems.map((p) => p.message));
     }
     if (script && problems.length === 0)
-      return { script, prompt, turns: history.length, usage, history, cut: [...new Set(cut)] };
+      return {
+        script,
+        prompt,
+        turns: history.length,
+        usage,
+        history,
+        drafts,
+        cut: [...new Set(cut)],
+      };
   }
   throw new ScriptError(best?.problems.map((p) => p.message) ?? history.at(-1) ?? []);
 }
