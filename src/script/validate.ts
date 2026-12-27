@@ -146,6 +146,29 @@ function unspeakable(text: string): string[] {
     .filter((s) => /[=<>!&|{};]|\(.+\)/.test(s) || s.trim().split(/\s+/).length > 4);
 }
 
+/** Words that fit any PR: a sentence made only of these says nothing about this one. */
+const GENERIC = new Set(
+  `a an the to and or that this these it its all any every each of for on in with as is are be
+  before after then again still no nothing everything there should will can now so if when them they
+  run rerun test tests testing suite suites spec specs unit integration existing full entire whole
+  local locally ci build builds lint checks check verify confirm ensure make sure pass passes passed
+  passing green succeed succeeds successfully success work works working correctly properly expected
+  intended fine break breaks broken regression regressions change changes changed code pr pull request
+  review merge merging new added behaviour behavior behave behaves fail fails failures`.split(
+    /\s+/,
+  ),
+);
+
+/**
+ * True for "Run the test suite to verify all checks pass": no name, number or quote, and
+ * nothing a reviewer could act on. Such a step names nothing, so the fact checks pass it.
+ */
+export function saysNothing(text: string): boolean {
+  if (/[`\d"]/.test(text)) return false;
+  const words = text.toLowerCase().match(/[a-z][a-z'-]*/g) ?? [];
+  return words.length > 0 && words.every((w) => GENERIC.has(w));
+}
+
 /** Checks a script against the PR. Messages are written for the model to act on. */
 export function validateScript(
   script: Script,
@@ -181,6 +204,11 @@ export function validateScript(
       if (!s.text.trim()) add(`${here}: empty`, at);
       if (countWords(s.text) > 28) add(`${here}: longer than 28 words`, at);
       if (s.refs.length === 0) add(`${here}: no refs. Cite what it is based on.`, at);
+      if (saysNothing(s.text))
+        add(
+          `${here}: "${s.text.trim()}" fits any PR. Name the test, command, value or behaviour to check, from this PR, or remove it.`,
+          at,
+        );
       const cited: string[] = [];
       for (const r of s.refs) {
         const t = texts.get(r);

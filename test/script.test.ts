@@ -15,7 +15,13 @@ import {
 import type { ModelRequest, ScriptModel } from "../src/script/models/types.ts";
 import { wrapContext } from "../src/script/prompt.ts";
 import type { Scene, Script, Sentence } from "../src/script/schema.ts";
-import { normalizeScript, pruneScript, refTexts, validateScript } from "../src/script/validate.ts";
+import {
+  normalizeScript,
+  pruneScript,
+  refTexts,
+  saysNothing,
+  validateScript,
+} from "../src/script/validate.ts";
 import { sampleContext } from "./fixtures/sample.ts";
 
 const ctx: PullRequestContext = {
@@ -178,6 +184,30 @@ describe("validateScript", () => {
     expect(messages(s)[0]).toContain("`npm` in `npm test` does not appear");
   });
 
+  it("rejects a step that fits any PR, which names nothing for the fact checks to catch", () => {
+    // What gemini-3.5-flash-lite wrote on demo PR #4.
+    const generic = "Run the test suite to verify all checks pass successfully.";
+    const s = good();
+    (s.scenes[3] as Scene).narration = [say(generic, "h1")];
+    (s.scenes[3] as Scene).items.push(say("Make sure CI passes before merging.", "h1"));
+    expect(messages(s)).toEqual([
+      `scene 4 (test) sentence 1: "${generic}" fits any PR. Name the test, command, value or behaviour to check, from this PR, or remove it.`,
+      expect.stringContaining("scene 4 (test) item 2: "),
+    ]);
+  });
+
+  it("accepts a plain step once it names something from the PR", () => {
+    expect(saysNothing("Run the new tests.")).toBe(true);
+    expect(saysNothing("Run the tests in `login.test.ts`.")).toBe(false);
+    expect(saysNothing("Try 6 logins.")).toBe(false);
+    expect(saysNothing('Expect "Too many tries".')).toBe(false);
+    // Claude's eval scripts have plain sentences like these, which say something specific.
+    expect(saysNothing("To test, load the association with the option on, then off.")).toBe(false);
+    expect(saysNothing("To test, overfill a peer's channel and expect an error event.")).toBe(
+      false,
+    );
+  });
+
   it("rejects code a voice cannot read", () => {
     const line = say("It returns `if (!checkLogin(ip, MAX_TRIES)) return deny(429);` now.", "h1");
     expect(messages(withLine(line)).join()).toContain("a voice can't read");
@@ -277,6 +307,17 @@ describe("generateScript", () => {
     expect(res.turns).toBe(3);
     expect(res.cut.join()).toContain("rateLimiter");
     expect(JSON.stringify(res.script)).not.toContain("rateLimiter");
+  });
+
+  it("asks for a real test step, and drops the scene when the model has none", async () => {
+    const generic = good();
+    (generic.scenes[3] as Scene).narration = [say("Run the tests to confirm it works.", "h1")];
+    (generic.scenes[3] as Scene).items = [say("Run the full suite.", "h1")];
+    const fixed = await generateScript(scripted(generic, good()), ctx);
+    expect(fixed.turns).toBe(2);
+    expect(fixed.history[0]?.join()).toContain("fits any PR");
+    const stuck = await generateScript(scripted(generic), ctx);
+    expect(stuck.script.scenes.map((x) => x.type)).toEqual(["intro", "code", "risks"]);
   });
 
   it("fails clearly when nothing usable is left", async () => {
