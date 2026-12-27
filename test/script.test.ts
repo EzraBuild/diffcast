@@ -412,6 +412,19 @@ describe("claims the checks used to let through", () => {
     expect(m).toContain("the number 30");
     expect(m).not.toContain("the number 9");
   });
+
+  it("lets a test step try one past a number in the PR, the usual boundary test", () => {
+    // gemini-3.8-flash wrote "pass 1001 characters" for a limit of 1000 on demo PR #17,
+    // and the rejection cost a repair turn of about 70 s.
+    const s = good();
+    (s.scenes[3] as Scene).narration = [
+      say("Answer 428 or 430 times, and expect a 429 at 431.", "h1"),
+      say("Try 17,999 and 18001 users.", "h1"),
+    ];
+    expect(messages(s)).toEqual([
+      "scene 4 (test) sentence 1: the number 431 is not in the cited refs",
+    ]);
+  });
 });
 
 describe("a usable script is never thrown away", () => {
