@@ -1,2 +1,2 @@
 /** Diffcast version, reported in comments and logs. */
-export const VERSION = "1.3.1";
+export const VERSION = "1.3.2";

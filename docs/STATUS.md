@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-27. **Version 1.3.1: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
+Updated 2026-12-27. **Version 1.3.2: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
 
 ## First live run (2026-12-25, demo PR #4, Gemini)
 
@@ -9,7 +9,7 @@ Updated 2026-12-27. **Version 1.3.1: built, reviewed, public and released as `v1
 - **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB.
 - **After the 1.3.0 fixes**, on the default model: `gemini-3.8-flash` was still overloaded, `gemini-3.5-flash-lite` took over and wrote the script in 14 s, the voice model came from the cache, 5 of 5 sentences were spoken while it wrote, and the whole job took 57 s. A push with no code change kept the video in 14 s.
 
-## Since 1.3.1 (on `main`, not released yet)
+## 1.3.2
 
 | PR   | What                                                                                                                                                    | Measured                                                                                                                                                                         |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
