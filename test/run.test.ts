@@ -245,7 +245,7 @@ describe("run", () => {
     expect(t.last()).toContain("captions only");
   });
 
-  it("says which model wrote the script when the first one gave way", async () => {
+  it("says which model it switched to, without claiming a failed one wrote the script", async () => {
     const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
     const model: ScriptModel = {
       name: "gemini-3.5-flash-lite",
@@ -259,8 +259,9 @@ describe("run", () => {
     await run({ ...t.base, model, render: async () => video() }).catch(() => {});
     const warned = t.warnings.join("\n");
     expect(warned).toContain(
-      "gemini-3.5-flash-lite wrote the script because gemini-3.8-flash was overloaded (HTTP 503).",
+      "Switched to gemini-3.5-flash-lite because gemini-3.8-flash was overloaded (HTTP 503).",
     );
+    expect(warned).not.toContain("wrote the script");
   });
 
   it("says when some characters may show as boxes", async () => {
