@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-25. **Version 1.3.0: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
+Updated 2026-12-27. **Version 1.3.0: built, reviewed, public and released as `v1`.** First run with a real AI API done: Gemini, on demo PR #4.
 
 ## First live run (2026-12-25, demo PR #4, Gemini)
 
@@ -11,13 +11,14 @@ Updated 2026-12-25. **Version 1.3.0: built, reviewed, public and released as `v1
 
 ## Since 1.3.0 (on `main`, not released yet)
 
-| PR  | What                                                                                                         | Measured                                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| #88 | A warm run says whether it really saves the voice model: already cached, saved next, or not from this branch | On a demo branch with the model cached: "from the cache… Nothing new to save", and the save step was skipped |
-| #91 | `eval/run.ts --out <folder>` grades another writer without touching Claude's results                         | Ready for Gemini; needs a key in `.env.local`                                                                |
-| #93 | The comment footer names a backup model once, with the reason next to it                                     | Test in `test/publish.test.ts`                                                                               |
+| PR  | What                                                                                                                                | Measured                                                                                                               |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| #88 | A warm run says whether it really saves the voice model: already cached, saved next, or not from this branch                        | On a demo branch with the model cached: "from the cache… Nothing new to save", and the save step was skipped           |
+| #91 | `eval/run.ts --out <folder>` grades another writer without touching Claude's results                                                | Ready for Gemini; needs a key in `.env.local`                                                                          |
+| #93 | The comment footer names a backup model once, with the reason next to it                                                            | Test in `test/publish.test.ts`                                                                                         |
+| #97 | A step that fits any PR, such as "Run the test suite to verify all checks pass", gets a repair turn, and is cut if it stays generic | Catches the sentence the backup model wrote on demo PR #4; flags none of the 345 sentences in Claude's 20 eval scripts |
 
-The GIF in the demo PR #4 comment loads: GitHub's own HTML of that comment, opened in Chrome, shows it at 800×450. That comment also shows the backup model's weak spot: one chapter says only "Run the test suite to verify all checks pass". The Gemini eval will show how often that happens.
+The GIF in the demo PR #4 comment loads: GitHub's own HTML of that comment, opened in Chrome, shows it at 800×450. That comment also showed the backup model's weak spot, a chapter that says only "Run the test suite to verify all checks pass", which #97 now catches. The Gemini eval will show what else differs.
 
 ## 1.3.0
 
@@ -80,7 +81,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 | Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                                      |
 | GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). GitHub's HTML of the demo comment shows it (800×450)  |
 | Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                                   |
-| Tests pass                                | yes             | 343 unit and end-to-end tests in CI                                                                    |
+| Tests pass                                | yes             | 352 unit and end-to-end tests in CI                                                                    |
 
 ## Not done
 
@@ -97,6 +98,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.
 - **Permissions.** The GIF needs `contents: write`. `storage: artifact` works with `contents: read`.
 - **The eval set was used twice**, so its score is slightly flattering.
+- **One eval PR is gone.** psf/black#5837 was deleted on GitHub (404), so the eval can re-read only 19 of its 20 PRs. Claude's saved script for it stays in the results; a Gemini eval must be compared with Claude on the same 19.
 - **A GPL component.** Kokoro's phonemizer contains eSpeak NG (GPL-3.0), and FFmpeg is GPL too. Diffcast ships neither, only downloads them. Worth a proper look before commercial use.
 - **ElevenLabs' built-in voices end on 2026-12-31**, so a paid voice needs a voice ID you pick. OpenAI's speech models end on 2027-01-06, which is why they are not offered.
 - **A crowded field**: more than ten PR-to-video tools appeared in 2026 (`COMPETITION.md`).
