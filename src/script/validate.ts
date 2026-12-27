@@ -109,15 +109,27 @@ function checkFacts(text: string, source: string, all: string): string[] {
 /**
  * Every number must be in the source, units included: "300ms" and "10x" are checked as
  * 300 and 10. Ordinals ("1st") and names with digits ("v2", "h1") are not numbers.
+ *
+ * `testStep` lets a test step choose its own values: a small count ("send 6 requests"), or
+ * one past a number in the PR, the usual boundary test ("pass 1001 characters" for a limit
+ * of 1000).
  */
-function checkNumbers(text: string, source: string, o: { freeCounts?: boolean } = {}): string[] {
+function checkNumbers(text: string, source: string, o: { testStep?: boolean } = {}): string[] {
   const plain = text.replace(/`[^`]*`/g, " ").replace(/(?<=\d),(?=\d{3}\b)/g, "");
   const out: string[] = [];
   for (const m of plain.matchAll(/(?<![\w.])\d+(?:\.\d+)*(?![\d.]*\d)(?!st\b|nd\b|rd\b|th\b)/g)) {
-    if (o.freeCounts && /^\d$|^10$/.test(m[0])) continue;
-    if (!hasNumber(source, m[0])) out.push(`the number ${m[0]} is not in the cited refs`);
+    const n = m[0];
+    if (o.testStep && (/^\d$|^10$/.test(n) || nextTo(source, n))) continue;
+    if (!hasNumber(source, n)) out.push(`the number ${n} is not in the cited refs`);
   }
   return out;
+}
+
+/** True when the whole number just below or above `n` is in the source. */
+function nextTo(source: string, n: string): boolean {
+  if (!/^\d+$/.test(n)) return false;
+  const v = BigInt(n);
+  return hasNumber(source, String(v - 1n)) || hasNumber(source, String(v + 1n));
 }
 
 /**
@@ -223,10 +235,7 @@ export function validateScript(
           ? checkFacts(s.text, cited.join("\n"), all)
           : part === "narration"
             ? // "Send 6 requests" is the tester's choice; "expect a 503" is a claim.
-              [
-                ...checkInstruction(s.text, all),
-                ...checkNumbers(s.text, refs, { freeCounts: true }),
-              ]
+              [...checkInstruction(s.text, all), ...checkNumbers(s.text, refs, { testStep: true })]
             : checkInstruction(s.text, all);
       for (const f of wrong) add(`${here}: ${f}`, at);
       if (part === "narration")
