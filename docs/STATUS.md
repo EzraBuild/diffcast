@@ -9,6 +9,18 @@ Updated 2026-12-27. **Version 1.3.1: built, reviewed, public and released as `v1
 - **The voice model was never cached on the demo.** Since June 2026 runs started by comments get read-only caches, so every video downloaded 326 MB.
 - **After the 1.3.0 fixes**, on the default model: `gemini-3.8-flash` was still overloaded, `gemini-3.5-flash-lite` took over and wrote the script in 14 s, the voice model came from the cache, 5 of 5 sentences were spoken while it wrote, and the whole job took 57 s. A push with no code change kept the video in 14 s.
 
+## Since 1.3.1 (on `main`, not released yet)
+
+| PR   | What                                                                                                                                                    | Measured                                                                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #103 | A test step may use a number one away from a number in the PR, such as 1001 for a limit of 1000                                                         | On demo PR #17 that step cost a repair turn of about 70 s; the test fails on the old code                                                                                        |
+| #105 | The log shows each turn: seconds, output tokens, and what the checks found                                                                              | Demo PR #17: "draft 1: 78.3 s, 811 tokens out, passed"                                                                                                                           |
+| #107 | An overload that Gemini sends inside the stream is handled like an HTTP 503: the model gives way to its fallback, and the error names every model tried | On demo PR #17 both Gemini models answered that way, and the run ended with only Google's sentence. A test replays it through the real Gemini provider and fails on the old code |
+
+**Cancelling works on GitHub** (demo PR #17, 2026-12-27). Cancelled by hand, the run got SIGINT and the comment went from "Writing the script" to "Stopped before the video was ready" within a second. A new push cancelled the run for the old one, and the newest run put its video in the same, single comment. A failed run keeps the last video, with the error above it.
+
+**Gemini was slow or busy all day.** `gemini-3.8-flash` wrote nothing within 75 s in 3 of 4 runs; when it answered, it took about 70 s a turn. `gemini-3.5-flash-lite` then answered "high demand" in 2 of 3 runs, so those runs made no video. When it worked, it wrote the script in about 3 s.
+
 ## 1.3.1
 
 | PR  | What                                                                                                                                | Measured                                                                                                               |
@@ -81,7 +93,7 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 | Video size                                | under 25 MB     | **2.6 to 4.3 MB**                                                                                      |
 | GIF in the comment, updated on new pushes | yes             | Posted and updated in the same comment (PR #23). GitHub's HTML of the demo comment shows it (800×450)  |
 | Example workflow and docs                 | yes             | `examples/diffcast.yml`, `README.md`                                                                   |
-| Tests pass                                | yes             | 352 unit and end-to-end tests in CI                                                                    |
+| Tests pass                                | yes             | 355 unit and end-to-end tests in CI                                                                    |
 
 ## Not done
 
@@ -91,8 +103,8 @@ Two independent reviews of the v1 code found 24 problems, and I found a key leak
 
 ## Risks
 
-- **Untested on GitHub:** cancelling a real run (#34) is only tested locally and against GitHub's docs. The model cache now works on the demo.
 - **Claude's API path is untested live.** Gemini's ran on the demo. One bug on Claude's path (a schema Claude rejects) was found only by looking at the request. There may be another.
+- **Gemini is often busy on the free tier.** On 2026-12-27, 3 of 4 runs waited 75 s for `gemini-3.8-flash` before its fallback took over, and 2 of those 3 then failed because the fallback was busy too. `model: gemini-3.5-flash-lite` skips the wait but was just as busy. Which default is better can only be settled by the Gemini eval.
 - **The Gemini fallback is a lighter model.** `gemini-3.5-flash-lite` writes simpler scripts than `gemini-3.8-flash`. The same checks apply, and the comment names the model, but its quality hasn't been measured on the eval set.
 - **The voice has not been judged by a person.** A speech recognizer understands it (1.3% of characters misheard), which says nothing about how pleasant it is.
 - **No inline player by default.** Without `upload-token`, reviewers get a GIF that links to an MP4 download.
