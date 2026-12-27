@@ -69,10 +69,12 @@ async function writeScript(
   let res: Awaited<ReturnType<typeof generateScript>>;
   try {
     res = await generateScript(model, ctx, onDraft ? { onDraft } : {});
-  } finally {
-    // Also when the script then fails, so the log shows which model wrote it.
-    if (model.switched) r.warn(`${model.name} wrote the script because ${model.switched}.`);
+  } catch (err) {
+    // The model switched to may have failed too, so don't say it wrote anything.
+    if (model.switched) r.warn(`Switched to ${model.name} because ${model.switched}.`);
+    throw err;
   }
+  if (model.switched) r.warn(`${model.name} wrote the script because ${model.switched}.`);
   const u = res.usage;
   r.log(
     `script: ${res.turns} turn(s), ${u.inputTokens} tokens in (${u.cachedTokens} cached), ${u.outputTokens} out`,

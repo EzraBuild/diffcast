@@ -7,6 +7,7 @@ import {
   NoObjectGeneratedError,
   Output,
   RetryError,
+  StreamProviderError,
   streamText,
 } from "ai";
 import { Script } from "../schema.ts";
@@ -112,7 +113,11 @@ export class AiSdkModel implements ScriptModel {
       try {
         return await this.ask(this.current, last, req, onPartial);
       } catch (err) {
-        if (last || !(err instanceof ModelError) || !err.busy) throw err;
+        if (!(err instanceof ModelError) || !err.busy) throw err;
+        // Name every model that was tried, not only the last one's answer.
+        if (last && this.switched)
+          throw new ModelError(`Every model was busy: ${this.switched}; ${err.message}`, err.busy);
+        if (last) throw err;
         const from = this.current.name;
         this.at++;
         const why = `${from} ${err.busy}`;
@@ -264,8 +269,9 @@ export function explain(err: unknown, at: ExplainContext): Error {
     const why = `did not answer within ${seconds} seconds${last ? ` (last answer HTTP ${at.answers?.status})` : ""}`;
     return new ModelError(`${model} did not answer within ${seconds} seconds.${said}`, why);
   }
-  if (APICallError.isInstance(cause)) {
-    const s = cause.statusCode;
+  const failed = httpFailure(cause);
+  if (failed) {
+    const { status: s, detail } = failed;
     if (s === 401 || s === 403)
       return new ModelError(`${provider} rejected the API key (HTTP ${s}). Check the secret.`);
     if (s === 404)
@@ -276,22 +282,43 @@ export function explain(err: unknown, at: ExplainContext): Error {
         "hit a rate limit (HTTP 429)",
       );
     if (s !== undefined && s >= 500) {
-      const detail = errorText(cause.responseBody ?? cause.message);
+      const later = /try again/i.test(detail) ? "" : " Try again later.";
       if (s === 503 || s === 529 || OVERLOADED.test(detail))
         return new ModelError(
-          `${provider} is overloaded (HTTP ${s})${detail ? `: ${detail}` : "."} Try again later.`,
+          `${model} is overloaded (HTTP ${s})${detail ? `: ${detail}` : "."}${later}`,
           `was overloaded (HTTP ${s})`,
         );
       return new ModelError(
-        `${provider} is having problems (HTTP ${s}). Try again later.`,
+        `${model} is having problems (HTTP ${s})${detail ? `: ${detail}` : "."}${later}`,
         `failed (HTTP ${s})`,
       );
     }
     return new ModelError(
-      `${provider} refused the request${s ? ` (HTTP ${s})` : ""}: ${cause.message}`,
+      `${provider} refused the request${s ? ` (HTTP ${s})` : ""}: ${failed.message}`,
     );
   }
   return cause instanceof Error ? cause : new Error(String(cause));
+}
+
+/**
+ * The status of a failed call. Gemini can also answer HTTP 200 and then send its error,
+ * such as an overload, inside the stream: the AI library reports that as a
+ * StreamProviderError, which carries the status the error names.
+ */
+function httpFailure(
+  cause: unknown,
+): { status: number | undefined; detail: string; message: string } | undefined {
+  if (APICallError.isInstance(cause))
+    return {
+      status: cause.statusCode,
+      detail: errorText(cause.responseBody ?? cause.message),
+      message: cause.message,
+    };
+  if (!StreamProviderError.isInstance(cause)) return undefined;
+  const detail = errorText(cause.message);
+  const status =
+    cause.statusCode ?? (OVERLOADED.test(detail) ? 503 : cause.isRetryable ? 500 : undefined);
+  return { status, detail, message: cause.message };
 }
 
 /** Options for one Claude model. */

@@ -857,6 +857,32 @@ describe("model fallback", () => {
     expect(urls.filter((u) => u.includes("gemini-3.8-flash"))).toHaveLength(2);
     expect(urls.at(-1)).toContain("gemini-3.5-flash-lite:streamGenerateContent");
   }, 20_000);
+
+  it("knows an overload that Gemini sends inside the stream, and names each model", async () => {
+    // What both Gemini models answered on 2026-12-27: HTTP 200, then the error as an event.
+    // It used to end the run with only Google's sentence, and never switched models.
+    const overloaded = `data: ${JSON.stringify({
+      error: {
+        code: 503,
+        message:
+          "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        status: "UNAVAILABLE",
+      },
+    })}\n\n`;
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(String(url));
+      return new Response(overloaded, { headers: { "content-type": "text/event-stream" } });
+    });
+    const m = googleModel("gemini-3.8-flash", "k", ["gemini-3.5-flash-lite"]);
+    const err = await m.generate(request).catch((e: Error) => e);
+    vi.unstubAllGlobals();
+    expect(m.switched).toBe("gemini-3.8-flash was overloaded (HTTP 503)");
+    expect(urls.at(-1)).toContain("gemini-3.5-flash-lite:streamGenerateContent");
+    expect((err as Error).message).toBe(
+      "Every model was busy: gemini-3.8-flash was overloaded (HTTP 503); gemini-3.5-flash-lite is overloaded (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+    );
+  }, 20_000);
 });
 
 describe("big PRs", () => {
