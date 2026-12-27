@@ -3,7 +3,7 @@ import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { formatContext } from "../src/context/format.ts";
 import type { PullRequestContext } from "../src/context/types.ts";
-import { generateScript, ScriptError } from "../src/script/generate.ts";
+import { draftLines, generateScript, ScriptError } from "../src/script/generate.ts";
 import {
   AiSdkModel,
   anthropicModel,
@@ -293,6 +293,23 @@ describe("generateScript", () => {
     expect(res.turns).toBe(2);
     expect(res.usage.inputTokens).toBe(200);
     expect(m.requests[1]?.previous?.feedback).toContain("`rateLimiter` does not appear");
+    expect(res.drafts.map((d) => d.outputTokens)).toEqual([10, 10]);
+    for (const d of res.drafts) expect(d.seconds).toBeGreaterThanOrEqual(0);
+  });
+
+  it("logs each turn with its time, its tokens and what the checks found", () => {
+    const lines = draftLines({
+      history: [["the number 1001 is not in the cited refs"], []],
+      drafts: [
+        { seconds: 71.2, outputTokens: 3100 },
+        { seconds: 72, outputTokens: 3074 },
+      ],
+    });
+    expect(lines).toEqual([
+      "  draft 1: 71.2 s, 3100 tokens out, 1 problem",
+      "    the number 1001 is not in the cited refs",
+      "  draft 2: 72 s, 3074 tokens out, passed",
+    ]);
   });
 
   it("repairs output with the wrong shape", async () => {
@@ -468,6 +485,7 @@ describe("a usable script is never thrown away", () => {
     const res = await generateScript(model, ctx);
     expect(JSON.stringify(res.script)).not.toContain("rateLimiter");
     expect(res.history.at(-1)?.join()).toContain("HTTP 429");
+    expect(res.drafts.map((d) => d.outputTokens)).toEqual([1, 0]);
   });
 
   it("still fails when the very first answer fails", async () => {
