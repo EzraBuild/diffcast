@@ -12,7 +12,7 @@ import {
   LastAnswer,
   type ModelChoice,
 } from "../src/script/models/ai-sdk.ts";
-import type { ModelRequest, ScriptModel } from "../src/script/models/types.ts";
+import type { ModelError, ModelRequest, ScriptModel } from "../src/script/models/types.ts";
 import { wrapContext } from "../src/script/prompt.ts";
 import type { Scene, Script, Sentence } from "../src/script/schema.ts";
 import {
@@ -847,6 +847,106 @@ describe("model fallback", () => {
     expect(last.calls()).toBe(3);
     expect(m.retried).toHaveLength(2);
   });
+
+  /** Google's 429 for gemini-3.8-flash on 2026-12-30, with its own wording. */
+  const dailyQuota = JSON.stringify({
+    error: {
+      code: 429,
+      message:
+        "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 18h23m35.430665533s.",
+      status: "RESOURCE_EXHAUSTED",
+      details: [
+        { "@type": "type.googleapis.com/google.rpc.Help", links: [] },
+        {
+          "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+          violations: [
+            {
+              description:
+                "Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.",
+              quotaMetric: "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+              quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+              quotaDimensions: { model: "gemini-3.8-flash", location: "global" },
+              quotaValue: "20",
+            },
+          ],
+        },
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "66215s" },
+      ],
+    },
+  });
+  const limited = (responseBody: string) =>
+    new APICallError({
+      message: "Too Many Requests",
+      url: "https://x",
+      requestBodyValues: {},
+      statusCode: 429,
+      responseBody,
+      isRetryable: true,
+    });
+
+  it("says which quota ran out and when it comes back", () => {
+    const err = explain(limited(dailyQuota), { provider: "Google", model: "gemini-3.8-flash" });
+    expect(err.message).toBe(
+      "Google quota for gemini-3.8-flash is used up (HTTP 429): Generate content requests per day limit exceeded on Free Tier (limit 20). Try again in about 18 hours.",
+    );
+    expect((err as ModelError).busy).toBe("used its daily quota (HTTP 429)");
+    // A per-minute limit is a rate limit, and comes back in seconds.
+    const minute = dailyQuota
+      .replace(
+        "GenerateRequestsPerDayPerProjectPerModel",
+        "GenerateRequestsPerMinutePerProjectPerModel",
+      )
+      .replaceAll("per day", "per minute")
+      .replace('"66215s"', '"37.5s"');
+    const soon = explain(limited(minute), { provider: "Google", model: "gemini-3.8-flash" });
+    expect(soon.message).toMatch(
+      /per minute limit exceeded on Free Tier \(limit 20\)\. Try again in 38 seconds\.$/,
+    );
+    expect((soon as ModelError).busy).toBe("hit a rate limit (HTTP 429)");
+    // Without Google's details, the provider's own text, and the old advice.
+    const other = JSON.stringify({
+      type: "error",
+      error: {
+        type: "rate_limit_error",
+        message: "Number of requests has exceeded your rate limit.",
+      },
+    });
+    expect(
+      explain(limited(other), { provider: "Anthropic", model: "claude-opus-5-5" }).message,
+    ).toBe(
+      "Anthropic rate limit or quota reached (HTTP 429): Number of requests has exceeded your rate limit. Comment the command again later.",
+    );
+  });
+
+  it("names the daily quota when the first Gemini model has used it", async () => {
+    const answer = JSON.stringify(good());
+    const sse = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("gemini-3.8-flash"))
+        return new Response(dailyQuota, {
+          status: 429,
+          headers: { "content-type": "application/json" },
+        });
+      const body =
+        sse({ candidates: [{ content: { parts: [{ text: answer }], role: "model" }, index: 0 }] }) +
+        sse({
+          candidates: [
+            { content: { parts: [{ text: "" }], role: "model" }, finishReason: "STOP", index: 0 },
+          ],
+          usageMetadata: {
+            promptTokenCount: 900,
+            candidatesTokenCount: 300,
+            totalTokenCount: 1200,
+          },
+        });
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+    const m = googleModel("gemini-3.8-flash", "k", ["gemini-3.5-flash-lite"]);
+    const res = await m.generate(request);
+    vi.unstubAllGlobals();
+    expect(res.object).toEqual(good());
+    expect(m.switched).toBe("gemini-3.8-flash used its daily quota (HTTP 429)");
+  }, 20_000);
 
   it("does not wait for a quota, which does not come back in seconds", async () => {
     const last = model("only", () => Promise.reject(apiError(429)));

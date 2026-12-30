@@ -307,11 +307,7 @@ export function explain(err: unknown, at: ExplainContext): Error {
       return new ModelError(`${provider} rejected the API key (HTTP ${s}). Check the secret.`);
     if (s === 404)
       return new ModelError(`${provider} has no model "${model}". Check the \`model\` input.`);
-    if (s === 429)
-      return new ModelError(
-        `${provider} rate limit or quota reached (HTTP 429). Comment the command again later.`,
-        "hit a rate limit (HTTP 429)",
-      );
+    if (s === 429) return rateLimited(provider, model, failed.body, detail);
     if (s !== undefined && s >= 500) {
       const later = /try again/i.test(detail) ? "" : " Try again later.";
       if (s === 503 || s === 529 || OVERLOADED.test(detail))
@@ -340,18 +336,79 @@ export function explain(err: unknown, at: ExplainContext): Error {
  */
 function httpFailure(
   cause: unknown,
-): { status: number | undefined; detail: string; message: string } | undefined {
+): { status: number | undefined; detail: string; message: string; body?: string } | undefined {
   if (APICallError.isInstance(cause))
     return {
       status: cause.statusCode,
       detail: errorText(cause.responseBody ?? cause.message),
       message: cause.message,
+      ...(cause.responseBody ? { body: cause.responseBody } : {}),
     };
   if (!StreamProviderError.isInstance(cause)) return undefined;
   const detail = errorText(cause.message);
   const status =
     cause.statusCode ?? (OVERLOADED.test(detail) ? 503 : cause.isRetryable ? 500 : undefined);
   return { status, detail, message: cause.message };
+}
+
+/**
+ * A 429, with the quota that ran out and when it comes back, if the provider says. Google
+ * names both: on 2026-12-30 its free tier allowed gemini-3.8-flash 20 requests a day.
+ */
+function rateLimited(provider: string, model: string, body: string | undefined, detail: string) {
+  const quota = quotaInfo(body);
+  const back = quota.retrySeconds === undefined ? undefined : inTime(quota.retrySeconds);
+  const when = back ? `Try again in ${back}.` : "Comment the command again later.";
+  if (quota.what) {
+    const limit = quota.limit ? ` (limit ${quota.limit})` : "";
+    return new ModelError(
+      `${provider} quota for ${model} is used up (HTTP 429): ${quota.what}${limit}. ${when}`,
+      quota.daily ? "used its daily quota (HTTP 429)" : "hit a rate limit (HTTP 429)",
+    );
+  }
+  const said = detail ? `: ${detail.replace(/\.$/, "")}` : "";
+  return new ModelError(
+    `${provider} rate limit or quota reached (HTTP 429)${said}. ${when}`,
+    "hit a rate limit (HTTP 429)",
+  );
+}
+
+/** Google's QuotaFailure and RetryInfo details, from an error body. */
+function quotaInfo(body: string | undefined): {
+  what?: string;
+  limit?: string;
+  daily: boolean;
+  retrySeconds?: number;
+} {
+  const info: ReturnType<typeof quotaInfo> = { daily: false };
+  let details: unknown;
+  try {
+    details = (JSON.parse(body ?? "") as { error?: { details?: unknown } }).error?.details;
+  } catch {}
+  if (!Array.isArray(details)) return info;
+  for (const d of details as Record<string, unknown>[]) {
+    const type = String(d["@type"] ?? "");
+    const violation = Array.isArray(d.violations)
+      ? (d.violations[0] as Record<string, unknown> | undefined)
+      : undefined;
+    if (type.endsWith("QuotaFailure") && typeof violation?.description === "string") {
+      info.what = violation.description.replace(/\s*See https?:\/\/\S+\s*$/, "").replace(/\.$/, "");
+      if (typeof violation.quotaValue === "string") info.limit = violation.quotaValue;
+      info.daily = /per ?day/i.test(`${violation.quotaId ?? ""} ${violation.description}`);
+    }
+    if (type.endsWith("RetryInfo") && typeof d.retryDelay === "string") {
+      const seconds = Number.parseFloat(d.retryDelay);
+      if (Number.isFinite(seconds)) info.retrySeconds = seconds;
+    }
+  }
+  return info;
+}
+
+/** "40 seconds", "12 minutes", "about 18 hours". */
+function inTime(seconds: number): string {
+  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} seconds`;
+  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} minutes`;
+  return `about ${Math.round(seconds / 3600)} hours`;
 }
 
 /** Options for one Claude model. */
