@@ -70,10 +70,12 @@ async function writeScript(
   try {
     res = await generateScript(model, ctx, onDraft ? { onDraft } : {});
   } catch (err) {
+    for (const w of model.retried ?? []) r.log(`${w}.`);
     // The model switched to may have failed too, so don't say it wrote anything.
     if (model.switched) r.warn(`Switched to ${model.name} because ${model.switched}.`);
     throw err;
   }
+  for (const w of model.retried ?? []) r.log(`${w}.`);
   if (model.switched) r.warn(`${model.name} wrote the script because ${model.switched}.`);
   const u = res.usage;
   r.log(

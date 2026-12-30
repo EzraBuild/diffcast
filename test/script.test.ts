@@ -553,7 +553,8 @@ const backend = (
       return { stream: p instanceof ReadableStream ? p : convertArrayToReadableStream(p) };
     },
   });
-  const opts = timeoutMs ? { timeoutMs } : {};
+  // One model, no waits: the retry after an overload has its own tests.
+  const opts = { retryDelaysMs: [], ...(timeoutMs ? { timeoutMs } : {}) };
   return { mock, model: new AiSdkModel({ name: "test-model", model: mock }, "Anthropic", opts) };
 };
 const apiError = (statusCode: number, isRetryable = false) =>
@@ -753,7 +754,7 @@ describe("model fallback", () => {
     new AiSdkModel(
       models.map((m) => m.choice),
       "Google",
-      { firstOutputMs: 150 },
+      { firstOutputMs: 150, retryDelaysMs: [10, 20] },
     );
 
   it.each([
@@ -822,6 +823,37 @@ describe("model fallback", () => {
     );
     await expect(m.generate(request)).rejects.toThrow(/rate limit or quota reached/);
     expect(m.switched).toBe("a was overloaded (HTTP 503)");
+  });
+
+  it("asks the last model again after a short overload", async () => {
+    // Gemini's spikes on 2026-12-30 passed within about 10 s, but the SDK does not retry an
+    // overload sent inside the stream, so the run used to end there.
+    let busy = 1;
+    const spike = () => (busy-- > 0 ? Promise.reject(apiError(503)) : answer());
+    const first = model("a", () => Promise.reject(apiError(503)));
+    const last = model("b", spike);
+    const m = chain(first, last);
+    expect((await m.generate(request)).object).toEqual(good());
+    expect([first.calls(), last.calls()]).toEqual([1, 2]);
+    expect(m.retried).toEqual(["b was overloaded (HTTP 503), so it was asked again after 0.01 s"]);
+  });
+
+  it("gives up after the last wait, and says how often it asked", async () => {
+    const last = model("only", () => Promise.reject(apiError(503)));
+    const m = chain(last);
+    await expect(m.generate(request)).rejects.toThrow(
+      /is overloaded \(HTTP 503\).* Asked again after 0\.01 and 0\.02 s\.$/,
+    );
+    expect(last.calls()).toBe(3);
+    expect(m.retried).toHaveLength(2);
+  });
+
+  it("does not wait for a quota, which does not come back in seconds", async () => {
+    const last = model("only", () => Promise.reject(apiError(429)));
+    const m = chain(last);
+    await expect(m.generate(request)).rejects.toThrow(/rate limit or quota reached/);
+    expect(last.calls()).toBe(1);
+    expect(m.retried).toEqual([]);
   });
 
   it("names the provider's last answer when it times out", async () => {
@@ -897,7 +929,9 @@ describe("model fallback", () => {
       urls.push(String(url));
       return new Response(overloaded, { headers: { "content-type": "text/event-stream" } });
     });
-    const m = googleModel("gemini-3.8-flash", "k", ["gemini-3.5-flash-lite"]);
+    const m = googleModel("gemini-3.8-flash", "k", ["gemini-3.5-flash-lite"], {
+      retryDelaysMs: [],
+    });
     const err = await m.generate(request).catch((e: Error) => e);
     vi.unstubAllGlobals();
     expect(m.switched).toBe("gemini-3.8-flash was overloaded (HTTP 503)");
@@ -906,6 +940,42 @@ describe("model fallback", () => {
       "Every model was busy: gemini-3.8-flash was overloaded (HTTP 503); gemini-3.5-flash-lite is overloaded (HTTP 503): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
     );
   }, 20_000);
+
+  it("asks Gemini again when the overload comes after the answer began", async () => {
+    // The SDK retries an overload only before any output. In the eval on 2026-12-30 the
+    // failures came with no wait at all, so Gemini had started answering.
+    const sse = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
+    const chunk = (text: string) =>
+      sse({ candidates: [{ content: { parts: [{ text }], role: "model" }, index: 0 }] });
+    const overload = sse({
+      error: {
+        code: 503,
+        message: "This model is currently experiencing high demand.",
+        status: "UNAVAILABLE",
+      },
+    });
+    const answer = JSON.stringify(good());
+    const done = sse({
+      candidates: [
+        { content: { parts: [{ text: "" }], role: "model" }, finishReason: "STOP", index: 0 },
+      ],
+      usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 300, totalTokenCount: 1200 },
+    });
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls++;
+      const body = calls === 1 ? chunk('{"summary": "') + overload : chunk(answer) + done;
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+    const m = googleModel("gemini-3.5-flash-lite", "k", [], { retryDelaysMs: [10] });
+    const res = await m.generate(request);
+    vi.unstubAllGlobals();
+    expect(res.object).toEqual(good());
+    expect(calls).toBe(2);
+    expect(m.retried).toEqual([
+      "gemini-3.5-flash-lite was overloaded (HTTP 503), so it was asked again after 0.01 s",
+    ]);
+  });
 });
 
 describe("big PRs", () => {
