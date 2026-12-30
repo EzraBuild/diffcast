@@ -1,0 +1,345 @@
+{
+  "pr": "ktorio/ktor#6025",
+  "title": "KTOR-10045 Fix WebRTC peer messages can fill an unbounded queue",
+  "lines": 560,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 21,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 20,
+  "drafts": [
+    {
+      "seconds": 15.5,
+      "outputTokens": 1423,
+      "began": 13
+    },
+    {
+      "seconds": 4.4,
+      "outputTokens": 773,
+      "began": 2.9
+    }
+  ],
+  "words": 89,
+  "script": {
+    "summary": "Fix WebRTC peer messages filling an unbounded queue by bounding the receive buffer capacity and adding DataChannelBufferOverflow options.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Fix WebRTC unbounded queue",
+        "subtitle": "Prevents out-of-memory errors from suspended coroutines",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request fixes WebRTC peer messages filling an unbounded queue.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "It introduces bounded receive options with a default capacity.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Define overflow strategies",
+        "subtitle": "New `DataChannelBufferOverflow` interface",
+        "hunk": "h19",
+        "focus": [
+          {
+            "from": 22,
+            "to": 46
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`DataChannelBufferOverflow` defines strategies when the receive buffer is full.",
+            "refs": [
+              "h19"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configure receive options",
+        "subtitle": "Add `onOverflow` and default capacity",
+        "hunk": "h20",
+        "focus": [
+          {
+            "from": 19,
+            "to": 32
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`DataChannelReceiveOptions` now defaults `capacity` and `onOverflow` to `DataChannelBufferOverflow.Close`.",
+            "refs": [
+              "h20"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Handle message overflow",
+        "subtitle": "Close channel and emit error event",
+        "hunk": "h24",
+        "focus": [
+          {
+            "from": 13,
+            "to": 25
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`emitMessage` handles full buffers by invoking the undelivered element callback and closing on overflow.",
+            "refs": [
+              "h24"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configure remote data channels",
+        "subtitle": "Expose `dataChannelReceiveOptions` in connection config",
+        "hunk": "h25",
+        "focus": [
+          {
+            "from": 4,
+            "to": 14
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`WebRtcConnectionConfig` adds `dataChannelReceiveOptions` to configure data channels opened by the remote peer.",
+            "refs": [
+              "h25"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Risks",
+        "subtitle": "Check these before approving",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify that `DataChannelBufferOverflow.Close` properly closes transport and emits an error event.",
+            "refs": [
+              "h24"
+            ]
+          },
+          {
+            "text": "Ensure that `BufferOverflow.SUSPEND` correctly throws when capacity is not `Channel.UNLIMITED`.",
+            "refs": [
+              "h22"
+            ]
+          },
+          {
+            "text": "Check that all platform implementations correctly pass `eventsEmitter` to `WebRtcDataChannel`.",
+            "refs": [
+              "h1",
+              "h34",
+              "h41",
+              "h48",
+              "h53"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Reviewers should check that overflow behavior correctly closes the transport and emits error events.",
+            "refs": [
+              "h24"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to Test",
+        "subtitle": "Verify queue bounds and overflow behavior",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run tests in `WebRtcDataChannelBackpressureTest.kt` to verify capacity bounds.",
+            "refs": [
+              "h27",
+              "h28"
+            ]
+          },
+          {
+            "text": "Run `testPeerCreatedChannelClosesOnReceiveBufferOverflow` in `WebRtcDataChannelTest.kt`.",
+            "refs": [
+              "h33"
+            ]
+          },
+          {
+            "text": "Verify CI status shows 6 passed and 0 failed.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the new backpressure and data channel tests to verify overflow handling.",
+            "refs": [
+              "h27",
+              "h28",
+              "h33"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "imprecise",
+        "why": "In h20, capacity defaults to DEFAULT_CAPACITY (64), not Close. Only onOverflow defaults to DataChannelBufferOverflow.Close. The sentence reads as if both default to Close."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown3",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The default capacity is now 64, down from unlimited, and onOverflow defaults to Close. This is a behavior change for existing users. The script never says the value 64 or that a Close overflow ends the channel. It also leaves out the deprecation of onBufferOverflow and the DropOldest and DropLatest options.",
+    "accuracy": 4,
+    "accuracyWhy": "Only one statement is imprecise (3.said1, which blurs the defaults for capacity and onOverflow). The rest match the hunks.",
+    "clarity": 4,
+    "clarityWhy": "The what, how and where to look come across well. There is one gap: the script never says the concrete default of 64, that it is a breaking change from unlimited, or that onBufferOverflow is deprecated."
+  }
+}

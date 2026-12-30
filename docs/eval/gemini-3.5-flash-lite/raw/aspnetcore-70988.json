@@ -1,0 +1,229 @@
+{
+  "pr": "dotnet/aspnetcore#70988",
+  "title": "Release upgraded connection slot when UpgradeAsync fails",
+  "lines": 135,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 2,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 1,
+  "seconds": 12,
+  "drafts": [
+    {
+      "seconds": 6.2,
+      "outputTokens": 954,
+      "began": 3.7
+    },
+    {
+      "seconds": 5.4,
+      "outputTokens": 0,
+      "began": 5.4
+    }
+  ],
+  "words": 77,
+  "script": {
+    "summary": "Kestrel now releases the upgraded connection slot when UpgradeAsync fails before the response starts, preventing permanent slot leaks.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Fix Kestrel upgraded connection slot leak",
+        "subtitle": "Releases slot when UpgradeAsync fails",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "When `UpgradeAsync` fails before the response starts, Kestrel now releases the reserved upgraded connection slot [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Handling upgrade failure",
+        "subtitle": "Releasing connection slot on exception",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 11,
+            "to": 24
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "On failure, `IsUpgraded` resets to `false` and the slot is released [refs: h1].",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Adding test coverage",
+        "subtitle": "Verifying slot release on failure",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 53
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A new test named `FailedUpgradeReleasesUpgradedConnectionSlot` verifies that a failed upgrade releases the slot [refs: pr, h4].",
+            "refs": [
+              "pr",
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Verify exception handling and slot management",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check that `IsUpgraded` is reset properly in the `catch` block [refs: h1].",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Ensure `UpgradedConnectionCount.ReleaseOne()` executes after `FlushAsync()` fails [refs: h1].",
+            "refs": [
+              "h1"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Double check that `IsUpgraded` is reset and the connection count is released when an exception occurs [refs: h1].",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing instructions",
+        "subtitle": "Run functional tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `ConnectionLimitTests` to verify connection slot handling [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run `ConnectionLimitTests` to verify that failed upgrades successfully release their slots [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The PR also moves ConnectionFeatures.Get<IDecrementConcurrentConnectionCountFeature>()?.ReleaseConnection() from before FlushAsync() to after it. A failed upgrade therefore keeps its normal MaxConcurrentConnections slot. The second new test, FailedUpgradeReleasesConcurrentConnectionSlot, checks this, and UpgradedConnectionsCountsAgainstDifferentLimit was changed to wait for UpgradeAsync to finish. The script omits all of it. It also never says why IsUpgraded is reset: to avoid a double release in OnRequestProcessingEnded.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the h1 catch block (reset IsUpgraded, RequestUpgradedStop, ReleaseOne, rethrow) and the new test named in h4. The test-running advice would exercise the change.",
+    "clarity": 3,
+    "clarityWhy": "The main fix comes across: a failed flush now releases the slot. The script doesn't explain how it works. It leaves out why IsUpgraded is reset and that the normal-connection release moved after FlushAsync. It never mentions the test changes. A reviewer would not know to check the moved line."
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "pr": "facebook/react#38283",
+  "title": "[Flight] Assign a late `Error.cause` on the Error in DEV",
+  "lines": 96,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 1,
+  "seconds": 7,
+  "drafts": [
+    {
+      "seconds": 5.5,
+      "outputTokens": 1077,
+      "began": 3.6
+    },
+    {
+      "seconds": 1.3,
+      "outputTokens": 0,
+      "began": 0.9
+    }
+  ],
+  "words": 101,
+  "script": {
+    "summary": "In DEV, the client now creates an Error first and parses `cause` and `errors` into it directly, so late-loading causes populate correctly.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Assign a late Error cause in DEV",
+        "subtitle": "Fixes Error.cause staying null when modules load late",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In DEV, an Error passed through Flight can end up with `cause` set to `null` when the cause arrives late.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "This pull request creates the Error first and parses `cause` and `errors` directly into it.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Parse cause after creating the Error",
+        "subtitle": "ReactFlightClient.js",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 2,
+            "to": 21
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `resolveErrorDev`, `cause` is now defined on the created `error` using `Object.defineProperty` once it exists.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "`errors` for an `AggregateError` are assigned in the same way.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Test for late-loading cause",
+        "subtitle": "ReactFlightDOMEdge-test.js",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 5,
+            "to": 40
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "A new test checks that an Error fills in its `cause` when it loads after the Error.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Check these areas before approving",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify `Object.defineProperty` correctly sets non-enumerable `cause` on `error` in `resolveErrorDev`.",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Ensure `isAggregateError` correctly guards the assignment of `errors`.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Double check that `Object.defineProperty` correctly configures `cause` as non-enumerable.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing instructions",
+        "subtitle": "Verify the change with existing tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `ReactFlightDOMEdge-test.js` to verify the new test for late-loading causes.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "CI passed 244 tests successfully.",
+            "refs": [
+              "ci"
+            ]
+          },
+          {
+            "text": "Run the new test in `ReactFlightDOMEdge-test.js` to verify the fix.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h3 creates error then revives cause/errors into it."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches PR title and described bug."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "PR description states this."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "h1-h3 move parsing onto the created Error."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "h3 parses after the Error is created, in ReactFlightClient.js."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "h3 uses Object.defineProperty for cause on error, after creation."
+      },
+      {
+        "id": "2.said2",
+        "verdict": "imprecise",
+        "why": "errors is assigned by plain property assignment ((error as any).errors = ...), not defineProperty; 'same way' is loose, though it is parsed into the Error."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "h4 adds the test in ReactFlightDOMEdge-test.js."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "Test 'fills in the cause of an Error that loads after the Error' (also covers AggregateError errors)."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "Generic checklist title; no factual claim."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h3 sets enumerable: false with a comment about matching the constructor."
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": "h3 defineProperty with enumerable:false in resolveErrorDev."
+      },
+      {
+        "id": "4.shown2",
+        "verdict": "supported",
+        "why": "h3 `if (__DEV__ && isAggregateError)` guards errors assignment."
+      },
+      {
+        "id": "5.title",
+        "verdict": "imprecise",
+        "why": "'Existing tests' is off: the verification is a newly added test (plus an un-gated fuzz test)."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "CI status: 244 passed, 0 failed."
+      },
+      {
+        "id": "5.said2",
+        "verdict": "supported",
+        "why": "The new test is in ReactFlightDOMEdge-test.js and exercises the fix (DEV only)."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "Running that file runs the new test."
+      }
+    ],
+    "missed": "The PR also removes a `@gate FIXME || !__DEV__` from the fuzz test 'Error with cyclic cause' (ReactFlightFuzz-test.js), now passing in DEV. The script also omits that the row containing the Error waits for the late cause, while a standalone Error row is handed out immediately and has its cause assigned on arrival.",
+    "accuracy": 4,
+    "accuracyWhy": "Nothing is wrong or unsupported. Two statements are imprecise: 2.said2 (errors uses plain assignment, not defineProperty) and 5.title ('existing tests', though the new test is the main check).",
+    "clarity": 3,
+    "clarityWhy": "The what and where come across, but the script never explains why it was broken (a temporary object was copied, so a late value went to the wrong place). It doesn't say that the containing row now waits. The risks scene is generic."
+  }
+}

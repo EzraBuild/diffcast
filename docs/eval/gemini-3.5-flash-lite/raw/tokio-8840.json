@@ -1,0 +1,239 @@
+{
+  "pr": "tokio-rs/tokio#8840",
+  "title": "docs: format code in doc string",
+  "lines": 32,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 9,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 11,
+  "drafts": [
+    {
+      "seconds": 3.4,
+      "outputTokens": 817,
+      "began": 0.8
+    },
+    {
+      "seconds": 7.8,
+      "outputTokens": 399,
+      "began": 6.5
+    }
+  ],
+  "words": 57,
+  "script": {
+    "summary": "This pull request formats code inside doc strings across multiple files using unstable formatting features.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Format code in doc string",
+        "subtitle": "Unstable formatting updates across documentation",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request formats code in doc strings across multiple files.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "It applies unstable formatting features to adjust imports, indentation, and spacing.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Fixing import order",
+        "subtitle": "stream_ext.rs",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `stream_ext.rs`, imports are reordered.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "`Stream` now precedes `StreamExt`.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Spacing adjustments",
+        "subtitle": "barrier.rs",
+        "hunk": "h11",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `barrier.rs`, a missing space is added to the closure.",
+            "refs": [
+              "h11"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Check documentation examples compile",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify doc tests still compile successfully.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that all modified documentation examples remain valid.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing changes",
+        "subtitle": "Run documentation tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run cargo test to ensure doc tests pass.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run tests to confirm all 83 checks pass.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "PR is formatting doc-string code with unstable fmt across 9 files."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches PR title and description."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "Doc-string code formatted across multiple files."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "imprecise",
+        "why": "Changes are import sort, indentation, spacing, but the most common change (6 of 9 files) is removing blank trailing `//!`/`///` lines, which is omitted; also it was picked changes from unstable fmt, not all."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "h2 reorders imports in stream_ext.rs."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "h2: `use tokio_stream::{StreamExt, Stream}` reordered."
+      },
+      {
+        "id": "2.said2",
+        "verdict": "supported",
+        "why": "h2 now `{Stream, StreamExt}`."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "h11 adds spacing in barrier.rs."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "imprecise",
+        "why": "h11 changes `move||` to `move ||`: a missing space before the closure's pipes, not the closure itself; same fix also in h12 (two places)."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "Reasonable checklist; changes are in doc examples."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "All edits are in doc comments, so verifying examples remain valid is reasonable."
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": "Doc tests would exercise the changed examples."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Running doc tests exercises the change."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "imprecise",
+        "why": "CI shows 83 passed, 0 failed; that's already CI status, not something a local test run would reproduce as '83 checks'."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "imprecise",
+        "why": "`cargo test` runs doc tests but in a multi-crate workspace you need `cargo test --doc` per affected crate (tokio-stream, tokio-util, tokio-test, tokio); plain cargo test at root with feature flags may skip tokio's doc tests."
+      }
+    ],
+    "missed": "Most of the PR is deleting stray trailing blank doc-comment lines (`//!`/`///`) in 6 files, and the script never mentions this; it also skips the indentation fix in the merge example (h3), the largest hunk.",
+    "accuracy": 4,
+    "accuracyWhy": "Nothing wrong, but several imprecise statements: the blank-line removals are omitted, the 'closure' spacing is slightly misdescribed, and the 83 checks are CI results.",
+    "clarity": 3,
+    "clarityWhy": "Gist comes across, but only two trivial hunks are shown, the dominant change (blank-line removal) and indentation fix are never explained, and the risks and test scenes are generic."
+  }
+}

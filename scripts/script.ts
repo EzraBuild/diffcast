@@ -46,7 +46,11 @@ export function parseSpec(spec: string): { owner: string; repo: string; number: 
 }
 
 /** The script as readable Markdown, with the refs behind every sentence. */
-export function scriptMarkdown(spec: string, title: string, res: GenerateResult): string {
+export function scriptMarkdown(
+  spec: string,
+  title: string,
+  res: Pick<GenerateResult, "script">,
+): string {
   const md = [`# ${spec}: ${title}`, "", `**Summary:** ${res.script.summary}`, ""];
   res.script.scenes.forEach((s, i) => {
     md.push(`## ${i + 1}. ${s.type}: ${s.title}${s.subtitle ? ` / ${s.subtitle}` : ""}`, "");

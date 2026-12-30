@@ -1,0 +1,260 @@
+{
+  "pr": "home-assistant/core#198413",
+  "title": "Accept the gateways of other brands in Intesis Modbus",
+  "lines": 91,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 4,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 9,
+  "drafts": [
+    {
+      "seconds": 8.7,
+      "outputTokens": 995,
+      "began": 6.3
+    }
+  ],
+  "words": 83,
+  "script": {
+    "summary": "This PR lets the config flow set up Intesis Modbus gateways for eight additional air conditioner brands by removing the old allow-list.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Accept gateways of other brands",
+        "subtitle": "Intesis Modbus config flow update",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request lets the config flow set up Intesis Modbus gateways of eight more air conditioner brands.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Remove supported models allow-list",
+        "subtitle": "config_flow.py",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The allow-list check for `SUPPORTED_MODELS` is removed from `_async_validate`.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Reconfigure model validation",
+        "subtitle": "config_flow.py",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 4,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`_async_reconfigure` now checks if the probed model matches the entry data and returns `wrong_model` if it differs.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Constants and Strings",
+        "subtitle": "const.py and strings.json",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The constant `SUPPORTED_MODELS` is removed from `const.py`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Risks",
+        "subtitle": "Check model mismatch handling",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify that `wrong_model` correctly triggers when reconfiguring an entry with a different gateway model.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Confirm that unsupported brands like Fujitsu still abort with `unsupported_brand`.",
+            "refs": [
+              "h3",
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that reconfiguring with a different gateway model correctly triggers the `wrong_model` error.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Test Instructions",
+        "subtitle": "Run pytest",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `pytest tests/components/intesis_modbus/test_config_flow.py` to verify all new tests pass.",
+            "refs": [
+              "commits",
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the config flow test suite to verify that gateways for the new brands and model checks behave correctly.",
+            "refs": [
+              "ci",
+              "h7",
+              "h9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "That only the Mitsubishi Heavy Industries gateway was tested on real hardware. The other brands rely on register tables taken from the manuals. The script also leaves out that this PR builds on #197728 and #198273.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks. The allow-list is removed from _async_validate and from const.py. The reconfigure model check sets the wrong_model error. Fujitsu still aborts with unsupported_brand, and the tests cover both.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer learns what changed, where to look and how to test it. The script gives no reason for the change. It doesn't say the prerequisite PRs are already merged, and it doesn't say the new brands are untested on hardware."
+  }
+}

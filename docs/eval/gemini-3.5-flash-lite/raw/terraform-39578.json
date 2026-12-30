@@ -1,0 +1,261 @@
+{
+  "pr": "hashicorp/terraform#39578",
+  "title": "funcs: one() no longer marks the entire result as sensitive",
+  "lines": 82,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 1,
+  "seconds": 8,
+  "drafts": [
+    {
+      "seconds": 3.3,
+      "outputTokens": 1208,
+      "began": 1
+    },
+    {
+      "seconds": 4.9,
+      "outputTokens": 0,
+      "began": 3.3
+    }
+  ],
+  "words": 79,
+  "script": {
+    "summary": "`one()` sets `AllowMarked: true` and unmarks only the collection itself, preserving sensitivity on nested attributes.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "One no longer marks entire result sensitive",
+        "subtitle": "Fixes #39577 by preserving nested attribute sensitivity",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`one()` no longer marks the entire result as sensitive [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Spread across collection logic and tests",
+        "subtitle": "Changes function parameter and TestOne suite",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The change updates `internal/lang/funcs/collection.go` and `internal/lang/funcs/collection_test.go` [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "AllowMarked on list parameter",
+        "subtitle": "Handles marks on the collection itself",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The parameter `list` now sets `AllowMarked: true` to prevent collapsing nested marks [refs: h2].",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "New test cases added",
+        "subtitle": "Testing nested sensitive attributes in `TestOne`",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 4,
+            "to": 18
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`TestOne` adds list cases with nested sensitive attributes and collection marks [refs: pr, h7].",
+            "refs": [
+              "pr",
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Check return paths and mark propagation",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify `AllowMarked: true` is set on the `list` parameter [refs: h2].",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Check that collection marks are re-applied on every return path [refs: h4, h5, h6].",
+            "refs": [
+              "h4",
+              "h5",
+              "h6"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Reviewers should check that collection marks are correctly re-applied across every return path [refs: h4, h5, h6].",
+            "refs": [
+              "h4",
+              "h5",
+              "h6"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test",
+        "subtitle": "Run TestOne suite",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `go test ./internal/lang/funcs/... -run TestOne` [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run `TestOne` to verify list and tuple nested sensitive attribute test cases pass [refs: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The PR's stated limitation: sets still carry nested marks at the root (a cty set limitation). Other functions such as coalesce and matchkeys are out of scope. The script's risks scene leaves this out. It also doesn't mention the tuple test cases (h8) or the changelog entry.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the diff. AllowMarked is set on the list parameter (h2). Args[0].Unmark() is called and marks are re-applied via WithMarks on all return paths (h3–h6). Tests were added to TestOne (h7, h8).",
+    "clarity": 4,
+    "clarityWhy": "The viewer learns what changed, how it works and where to look. The script never explains why the bug happened (cty's UnmarkDeep collapses nested marks to the root). It also leaves out the set limitation, which a reviewer would want to know about."
+  }
+}

@@ -1,0 +1,275 @@
+{
+  "pr": "denoland/deno#37096",
+  "title": "feat(publish): run the jsr CLI for `deno publish` and `deno pack`",
+  "lines": 11428,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 102,
+  "shape": "huge",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 5,
+  "drafts": [
+    {
+      "seconds": 4.7,
+      "outputTokens": 1062,
+      "began": 1.2
+    }
+  ],
+  "words": 65,
+  "script": {
+    "summary": "`deno publish` and `deno pack` now run the jsr CLI for publishing and packing, while keeping Deno's flags and type check.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Run the JSR CLI",
+        "subtitle": "Delegate publish and pack to jsr",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`deno publish` and `deno pack` now run the jsr CLI.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Overview of Files Changed",
+        "subtitle": "Old publish tools removed, new wrapper added",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Old publishing and packing code is removed, and `cli/tools/jsr_cli.rs` is added.",
+            "refs": [
+              "pr",
+              "h26",
+              "h27"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Wiring Subcommands",
+        "subtitle": "Redirect publish and pack to jsr_cli",
+        "hunk": "h24",
+        "focus": [
+          {
+            "from": 3,
+            "to": 6
+          },
+          {
+            "from": 7,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`tools::jsr_cli::publish` and `tools::jsr_cli::pack` handle the subcommands.",
+            "refs": [
+              "h24"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configuring Subcommand Flags",
+        "subtitle": "Build argument vectors for jsr CLI",
+        "hunk": "h28",
+        "focus": [
+          {
+            "from": 1,
+            "to": 26
+          },
+          {
+            "from": 28,
+            "to": 57
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`publish` and `pack` build argument lists and environment variables before running the JSR binary.",
+            "refs": [
+              "h28"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Guidance",
+        "subtitle": "Check token handling and flag forwarding",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify token is passed via `JSR_TOKEN` environment variable.",
+            "refs": [
+              "commits"
+            ]
+          },
+          {
+            "text": "Confirm `--cert` is forwarded as `DENO_CERT`.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Check that `--cert` is forwarded as `DENO_CERT` and the token as `JSR_TOKEN`.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Test Coverage",
+        "subtitle": "New integration specs for jsr CLI",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `tests/specs/jsr_cli/__test__.jsonc` spec tests.",
+            "refs": [
+              "pr",
+              "h66"
+            ]
+          },
+          {
+            "text": "Install jsr CLI via `tools/install_jsr_cli.ts`.",
+            "refs": [
+              "pr",
+              "h131"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "New tests in `tests/specs/jsr_cli` verify argument forwarding, exit codes, and type errors.",
+            "refs": [
+              "pr",
+              "h66"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "Matches the PR description and h24/h28."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Publish and pack are delegated to the jsr CLI."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "h24 routes both subcommands to tools::jsr_cli."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "Old publish/pack code is removed and jsr_cli.rs is added."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "The publish and pack modules are removed (h37-h53) and cli/tools/jsr_cli.rs is added (h27-h35)."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "h24 redirects both subcommands to jsr_cli."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h24 calls tools::jsr_cli::publish and tools::jsr_cli::pack."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "h28 and h29 build the argument vectors."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h28 builds args and envs (JSR_TOKEN, DENO_CERT), then calls run_jsr_cli. Type checking also runs first, which the statement doesn't mention but doesn't contradict."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Token handling and flag forwarding are the new logic in h28 and h29."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "h29 sets DENO_CERT from ca_data, and h28 sets JSR_TOKEN from the token."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "h28 pushes JSR_TOKEN into the child's envs."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "h29 maps ca_data to DENO_CERT. The parser fix (h59) makes publish parse --cert."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "The new tests/specs/jsr_cli specs are added in h66-h79."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The spec tests cover argument forwarding (publish_args, pack_args), exit codes (publish_exit_code) and a type error (publish_type_error)."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "This would run the new spec tests."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "install_jsr_cli.ts installs the jsr CLI the tests use (h131)."
+      }
+    ],
+    "missed": "The script never says that Deno downloads the jsr binary: it resolves the newest version in >=0.16.0 <1.0.0 from npm, verifies a sha256 checksum, caches it, and JSR_BIN_PATH overrides it. It also omits that Deno still type checks before jsr runs, and that publish and pack output changed (pack tarball layout, Check line ordering).",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement is backed by the PR. The statements are generic but not wrong.",
+    "clarity": 3,
+    "clarityWhy": "The main change comes across, but the script skips how it works: the version resolution, the checksum-verified download and cache, the type check that still runs first, and JSR_BIN_PATH. It also doesn't say why the change was made. The scene sequence is clear, though."
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "pr": "grafana/grafana#138989",
+  "title": "Provisioning: Add a devenv Gitea block and a Git Sync bootstrap example",
+  "lines": 433,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 15,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 9,
+  "drafts": [
+    {
+      "seconds": 8.6,
+      "outputTokens": 1356,
+      "began": 4.9
+    }
+  ],
+  "words": 95,
+  "script": {
+    "summary": "Adds a local Gitea docker block and a Git Sync bootstrap configuration to develop Git Sync locally.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Add Gitea block and Git Sync",
+        "subtitle": "Local Git server and Grafana provisioning configuration",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request adds a local Gitea block and a Git Sync bootstrap example.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "All 91 CI tests passed successfully.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Changes spread across docker and setup",
+        "subtitle": "New Gitea container block, repository configuration, and setup script",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The changes introduce a Gitea docker block, a provisioning configuration, and updates to `devenv/setup.sh`.",
+            "refs": [
+              "commits",
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Gitea Docker Compose Block",
+        "subtitle": "Starts Gitea and backgrounds the seed script",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 1,
+            "to": 6
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The `gitea` docker-compose block starts Gitea on port 3002 and runs the seed script in the background.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Provisioning Gitea Repository",
+        "subtitle": "Declares the git repository configuration",
+        "hunk": "h16",
+        "focus": [
+          {
+            "from": 7,
+            "to": 15
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`repository.json` declares a `git` repository pointing at the local Gitea instance.",
+            "refs": [
+              "h16"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Setup Script Additions",
+        "subtitle": "Adds `provisioningGitea` and ini validation",
+        "hunk": "h18",
+        "focus": [
+          {
+            "from": 18,
+            "to": 30
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`setup.sh` gains `provisioningGitea` to symlink `devenv/provisioning-gitea.ini` after checking Gitea reachability.",
+            "refs": [
+              "h18"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Checkpoints",
+        "subtitle": "Mutual exclusion and ini settings",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "`allow_insecure = true` is set in `devenv/provisioning-gitea.ini` to permit token authentication over HTTP.",
+            "refs": [
+              "h13"
+            ]
+          },
+          {
+            "text": "Only one `bootstrap_path` can be set at a time, making it mutually exclusive with the bootstrap example.",
+            "refs": [
+              "h3",
+              "h15"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Ensure that `allow_insecure` is explicitly enabled for token authentication over HTTP.",
+            "refs": [
+              "h13"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing Steps",
+        "subtitle": "Commands to run the new Gitea block",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `make devenv sources=gitea` to start Gitea on port 3002.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Run `cd devenv && ./setup.sh provisioning-gitea` to apply the provisioning configuration.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "Run `make run` to start Grafana and verify Git Sync.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Start the Gitea source block, apply the provisioning script, and run Grafana.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "CI status: 91 passed, 0 failed."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h5: port 3002:3000, command backgrounds seed.sh then execs s6-svscan."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h16: type git, url http://localhost:3002/grafana/devenv.git."
+      },
+      {
+        "id": "5.title",
+        "verdict": "imprecise",
+        "why": "Setup adds provisioningGitea plus requireCustomIniSlot and requireOrgOne guards, and undev handling; 'ini validation' is loose but roughly fits."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "imprecise",
+        "why": "In h18 provisioningGitea checks Gitea reachability but only warns, and the symlink is created regardless. It also runs the slot and org-1 checks first. 'After checking' implies a gate."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "h13 and the PR description: allow_insecure is needed because http with a token is rejected."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "h13 sets allow_insecure = true."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "h15 README and h3: only one bootstrap_path, mutually exclusive."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown3",
+        "verdict": "imprecise",
+        "why": "make run must be run from the repo root (cd .. first), not from devenv. The step is otherwise valid."
+      }
+    ],
+    "missed": "The PR is a draft that has not been run end to end (Docker would not start for the author, and the checklist item is unchecked). The script also omits the main design choices: seeding runs inside the container, and the token is the user's password.",
+    "accuracy": 4,
+    "accuracyWhy": "Nothing is wrong. Two statements are imprecise: the reachability check in setup.sh only warns and does not gate the symlink, and make run needs the repo root.",
+    "clarity": 3,
+    "clarityWhy": "The what comes across and the test steps are clear. The script does not explain how seeding or the auth works, and it does not say the PR is untested end to end, so the reviewer has little on where to look first."
+  }
+}

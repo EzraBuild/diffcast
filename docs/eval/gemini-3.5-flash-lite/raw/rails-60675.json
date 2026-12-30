@@ -1,0 +1,261 @@
+{
+  "pr": "rails/rails#60675",
+  "title": "Add `association_scope_keeps_sti_type_condition` to keep the STI type conditions of associations",
+  "lines": 326,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 18,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 21,
+  "drafts": [
+    {
+      "seconds": 18.3,
+      "outputTokens": 1099,
+      "began": 1.3
+    },
+    {
+      "seconds": 2.8,
+      "outputTokens": 1027,
+      "began": 1
+    }
+  ],
+  "words": 66,
+  "script": {
+    "summary": "Add `association_scope_keeps_sti_type_condition` to keep the STI type conditions of associations.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Keep STI Type Conditions in Association Scopes",
+        "subtitle": "Prevents association scopes from removing inheritance type conditions.",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request adds a new configuration to keep STI type conditions on associations.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configuration Default",
+        "subtitle": "Adds new configuration accessor defaulting to false.",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 11
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`association_scope_keeps_sti_type_condition` is added to Active Record configuration.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Adding STI Type Condition",
+        "subtitle": "Applies the type condition after merging the scope.",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 8,
+            "to": 18
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`add_sti_type_condition` adds the STI type condition after merging the association scope.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Deprecation Warning",
+        "subtitle": "Warns when an association scope removes the condition.",
+        "hunk": "h5",
+        "focus": [
+          {
+            "from": 25,
+            "to": 51
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`keep_sti_type_condition` re-applies the condition or issues a deprecation warning.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Checklist",
+        "subtitle": "Verify deprecations and config defaults.",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check that removing STI type conditions in association scopes raises deprecation warnings when disabled.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Reviewers should check that removing type conditions correctly triggers deprecation warnings.",
+            "refs": [
+              "h5"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing the Change",
+        "subtitle": "New test cases cover preloading and joining.",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `test_association_scope_cant_remove_sti_type_condition` in `has_many_associations_test.rb`.",
+            "refs": [
+              "h9"
+            ]
+          },
+          {
+            "text": "Run configuration tests for load defaults in `configuration_test.rb`.",
+            "refs": [
+              "h19"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the updated association test suite to verify correct behavior across preloads and joins.",
+            "refs": [
+              "h9"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "Matches the PR title."
+      },
+      {
+        "id": "1.title",
+        "verdict": "imprecise",
+        "why": "Slightly overstated: it deprecates removal when the config is off and only keeps conditions when on. Narrowing (rewhere to a subclass) is still allowed. Roughly fine, but 'prevents' is not the default behavior."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "The PR adds the config option to keep STI type conditions."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "h1 adds the accessor with default false."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "h1 adds the accessor to ActiveRecord."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "add_sti_type_condition adds the clause after the scope is merged."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h5: add_sti_type_condition's comment and code add the type condition after merging the association scope. It still honors the scope's unscope, then calls keep_sti_type_condition."
+      },
+      {
+        "id": "4.title",
+        "verdict": "imprecise",
+        "why": "It warns only when the config is disabled and the condition was removed. With the config enabled it silently re-applies the condition."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h5: keep_sti_type_condition re-applies the removed clause when the config is on and warns otherwise."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Deprecations and config defaults are central to the PR (h5, h17, h18)."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "imprecise",
+        "why": "Deprecation fires only when the config is false. Narrowing via rewhere to a subclass must not warn, and the script omits this."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "The deprecation tests in h9 and h10 check this when the config is false."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "The tests cover preload, eager_load and joins (h9, h10)."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "imprecise",
+        "why": "The PR has no single 'updated association test suite' to run. It adds tests across several files. The claim is loosely right."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "h9 defines test_association_scope_cant_remove_sti_type_condition, and it covers preload, eager_load and joins."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "h19 adds load-defaults tests in configuration_test.rb."
+      }
+    ],
+    "missed": "The behavior change itself: unscope(where: :type) in an association scope used to make count and update_all hit other classes' rows and loads raise SubclassNotFound. With the config on, the type condition is now kept. The config is on with load_defaults 8.2 and off otherwise, where it warns. The script also skips the reason (issues #60613 and #60614) and the fix that applies the condition after the scope is merged, including for through models.",
+    "accuracy": 4,
+    "accuracyWhy": "No statement is wrong or unsupported. Several are imprecise: they leave out that the warning appears only when the config is false and that narrowing is allowed.",
+    "clarity": 3,
+    "clarityWhy": "A viewer would learn that a config was added, but not the bug, the load_defaults 8.2 default, or how lazy load, preload and joins differ. The script never shows the before and after behavior."
+  }
+}

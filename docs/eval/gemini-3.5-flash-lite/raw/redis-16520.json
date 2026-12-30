@@ -1,0 +1,267 @@
+{
+  "pr": "redis/redis#16520",
+  "title": "Replicas with the same offset queue up for election",
+  "lines": 100,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 22,
+  "drafts": [
+    {
+      "seconds": 12.1,
+      "outputTokens": 1080,
+      "began": 10
+    },
+    {
+      "seconds": 10.2,
+      "outputTokens": 1007,
+      "began": 8.6
+    }
+  ],
+  "words": 71,
+  "script": {
+    "summary": "Replicas with identical replication offsets now use their node ID lexicographically to determine rank, avoiding simultaneous elections.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Replicas with Same Offset Election Fix",
+        "subtitle": "Prevents simultaneous elections by ranking node IDs.",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Replicas with identical replication offsets now queue up for election using their node ID to avoid quorum failure.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Change Spread Across Files",
+        "subtitle": "Core ranking logic and cluster test updates.",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Changes span `src/cluster_legacy.c`, `tests/support/util.tcl`, and `tests/unit/cluster/failover.tcl`.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Rank Calculation Update",
+        "subtitle": "Lexicographical node ID check added to `clusterGetSlaveRank`.",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 12,
+            "to": 17
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`clusterGetSlaveRank` checks if offsets match and compares node names using `memcmp` to assign ranks.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Failover Auth Rank Delay",
+        "subtitle": "Condition updated for failover auth rank check.",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 5
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`clusterHandleSlaveFailover` now checks inequality on `newrank`.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Checklist",
+        "subtitle": "Verify replica ranking and regression test logic.",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check that `clusterGetSlaveRank` correctly handles identical replication offsets with `memcmp`.",
+            "refs": [
+              "h2"
+            ]
+          },
+          {
+            "text": "Verify that `clusterHandleSlaveFailover` uses inequality instead of greater-than for rank comparison.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that `clusterGetSlaveRank` correctly breaks offset ties using `memcmp` on node names.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing the Fix",
+        "subtitle": "Cluster harness tests verify distinct replica ranks.",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run the new cluster failover test block in `tests/unit/cluster/failover.tcl`.",
+            "refs": [
+              "h7"
+            ]
+          },
+          {
+            "text": "Ensure both replicas reach distinct election ranks in their logs.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the cluster failover test to check that the two replicas obtain distinct election ranks.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "h2 and the comment in h1 say ties on offset are broken by the lexicographically smaller node name."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "h2 breaks offset ties by node name, so replicas get different ranks."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "The PR description and h2 match this."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "One file has the ranking logic; the other two are test files."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "The PR lists exactly these three files. util.tcl only gets a comment typo fix."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "h2 adds a memcmp tie-break on the name in clusterGetSlaveRank."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h2 checks repl_offset == myoffset and memcmp(slave->name, myself->name, CLUSTER_NAMELEN) < 0."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "h3 changes the rank condition in clusterHandleSlaveFailover."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h3 changes newrank > failover_auth_rank to newrank != failover_auth_rank."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "The checklist covers the rank code and the new test."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "This matches the tie-break in h2."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "This matches h2."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "This matches h3: > becomes !=."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "The new test in h6 and h7 checks that the two replicas have different ranks."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "The test 'Make sure the replicas always get the different ranks' checks the election log for rank #0 and rank #1."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "The new start_cluster 3 6 block in failover.tcl is the test."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "The test greps the srv -3 and srv -6 logs for distinct 'Start of election' ranks."
+      }
+    ],
+    "missed": "The script never says why h3 changes > to !=. A replica's rank can now drop as well as rise, and the delay adjustment (newrank - old) * 1000 can be negative. It also doesn't say which direction the tie-break goes: the smaller name gets the better (lower) rank.",
+    "accuracy": 5,
+    "accuracyWhy": "Every statement matches the hunks, including the memcmp tie-break, the > to != change, the file list and the test.",
+    "clarity": 4,
+    "clarityWhy": "The problem, the fix and the test come across clearly. The h3 scene only says it uses inequality and never says why, so how the delay adjustment works is a gap."
+  }
+}
