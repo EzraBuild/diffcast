@@ -13,9 +13,19 @@ export interface GenerateResult {
   /** What each turn got wrong, for the log and the eval. The last is empty when all passed. */
   history: string[][];
   /** How long each turn took and what it wrote, thinking included, to see where time went. */
-  drafts: { seconds: number; outputTokens: number }[];
+  drafts: Draft[];
   /** Claims cut because they still failed after the repairs. */
   cut: string[];
+}
+
+export interface Draft {
+  seconds: number;
+  outputTokens: number;
+  /**
+   * When the first script text arrived, if the model streams. A thinking model writes
+   * nothing before it has finished thinking, so this tells thinking from waiting.
+   */
+  began?: number;
 }
 
 export class ScriptError extends Error {
@@ -31,7 +41,8 @@ export class ScriptError extends Error {
 export function draftLines(res: Pick<GenerateResult, "history" | "drafts">): string[] {
   return res.history.flatMap((problems, i) => {
     const d = res.drafts[i];
-    const took = d ? `${d.seconds} s, ${d.outputTokens} tokens out, ` : "";
+    const began = d?.began === undefined ? "" : ` (script began at ${d.began} s)`;
+    const took = d ? `${d.seconds} s${began}, ${d.outputTokens} tokens out, ` : "";
     const n = problems.length;
     const found = n === 0 ? "passed" : n === 1 ? "1 problem" : `${n} problems`;
     return [`  draft ${i + 1}: ${took}${found}`, ...problems.map((p) => `    ${p}`)];
@@ -52,7 +63,6 @@ export async function generateScript(
   } = {},
 ): Promise<GenerateResult> {
   const { onDraft } = opts;
-  const watch = onDraft && ((draft: unknown) => onDraft(draft, false));
   const maxTurns = 1 + (opts.maxRepairs ?? 2);
   const prompt = formatContext(ctx);
   const base = { system: SYSTEM_PROMPT, context: wrapContext(prompt.text), task: TASK };
@@ -67,17 +77,26 @@ export async function generateScript(
     let res: Awaited<ReturnType<ScriptModel["generate"]>>;
     const t0 = performance.now();
     const seconds = () => Math.round((performance.now() - t0) / 100) / 10;
+    let began: number | undefined;
+    const watch = (draft: unknown) => {
+      began ??= seconds();
+      onDraft?.(draft, false);
+    };
+    const draft = (outputTokens: number): Draft =>
+      began === undefined
+        ? { seconds: seconds(), outputTokens }
+        : { seconds: seconds(), outputTokens, began };
     try {
       res = await model.generate(previous ? { ...base, previous } : base, watch);
     } catch (err) {
-      drafts.push({ seconds: seconds(), outputTokens: 0 });
+      drafts.push(draft(0));
       // A failed repair turn (rate limit, timeout) still leaves an earlier draft to prune.
       if (!best) throw err;
       history.push([`turn ${turn} failed: ${err instanceof Error ? err.message : String(err)}`]);
       break;
     }
     onDraft?.(res.object, true);
-    drafts.push({ seconds: seconds(), outputTokens: res.usage.outputTokens });
+    drafts.push(draft(res.usage.outputTokens));
     usage.inputTokens += res.usage.inputTokens;
     usage.outputTokens += res.usage.outputTokens;
     usage.cachedTokens += res.usage.cachedTokens;
