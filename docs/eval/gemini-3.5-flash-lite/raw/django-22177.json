@@ -1,0 +1,268 @@
+{
+  "pr": "django/django#22177",
+  "title": "Fixed #37436 -- Avoided overwriting when FETCH_PEERS fetches deferred fields.",
+  "lines": 89,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 3,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 10,
+  "drafts": [
+    {
+      "seconds": 7.2,
+      "outputTokens": 1071,
+      "began": 4.1
+    },
+    {
+      "seconds": 2.5,
+      "outputTokens": 598,
+      "began": 0.7
+    }
+  ],
+  "words": 81,
+  "script": {
+    "summary": "Avoided overwriting locally modified or deleted peer values when FETCH_PEERS fetches deferred fields.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Fix FETCH_PEERS Deferred Field Overwriting",
+        "subtitle": "Prevents overwriting local modifications and handles deleted rows",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request fixes deferred field handling when peer values are locally modified or deleted.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Changes Spread Across Three Files",
+        "subtitle": "Query utils, release notes, and tests updated",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The changes span `django/db/models/query_utils.py`, release notes, and test files.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Query Utils Update",
+        "subtitle": "Checking deleted rows and filtering instances",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 8
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `django/db/models/query_utils.py`, a missing field check raises `DoesNotExist` if a row was deleted.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Batch Fetching Logic",
+        "subtitle": "Filter instances to fetch only loaded keys",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 11,
+            "to": 21
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`fetch_many` now filters instances to fetch only those whose attributes are not in `__dict__` and have a primary key set.",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Risks & Checks",
+        "subtitle": "Verify behavior with modified or deleted peers",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check that local modifications on peers are preserved during bulk fetching.",
+            "refs": [
+              "commits"
+            ]
+          },
+          {
+            "text": "Verify that missing database rows correctly raise `DoesNotExist` instead of `KeyError`.",
+            "refs": [
+              "h1",
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that local modifications on peer instances are preserved during bulk fetching.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "New Test Cases Added",
+        "subtitle": "Tests cover local modifications and deletions",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `test_fetch_peers_preserves_local_modification` in `tests/defer/tests.py`.",
+            "refs": [
+              "h4"
+            ]
+          },
+          {
+            "text": "Run `test_fetch_peers_deleted_peer_does_not_cause_keyerror` in `tests/defer/tests.py`.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "New tests in `tests/defer/tests.py` verify preserved local modifications and deleted peer handling.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "imprecise",
+        "why": "The fix stops overwriting locally modified or refreshed values (h2 filters on `attname not in i.__dict__`). Deleted rows are skipped and tolerated, not 'overwriting deleted values'."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "Matches the PR description and the h2 filtering and h1 DoesNotExist changes."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": "Matches the PR description."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "Three files are changed: query_utils.py, the release notes and the tests."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "The three files are query_utils.py, docs/releases/6.1.3.txt and tests/defer/tests.py."
+      },
+      {
+        "id": "3.title",
+        "verdict": "imprecise",
+        "why": "h1 only adds the deleted-row check. The instance filtering is in h2 (fetch_many), not in this hunk."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h1 raises DoesNotExist if `field_name not in data` after `fetch_mode.fetch`."
+      },
+      {
+        "id": "4.title",
+        "verdict": "imprecise",
+        "why": "The filter keeps instances whose field is NOT yet loaded and whose pk is set. It does not keep 'loaded keys'."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h2 builds `to_fetch` from instances with `attname not in i.__dict__ and i._is_pk_set()`."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "Both risks are exercised by the new tests."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "The `to_fetch` filter and the test_fetch_peers_preserves_local_modification test cover this."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "Same as 5.said1."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "imprecise",
+        "why": "DoesNotExist is raised only when the accessed instance's own row is gone (h1). A deleted peer is silently skipped by `if instance.pk in value_by_pk`, and no error is raised for it. The KeyError fix comes from that skip."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "The new tests cover local modifications and deletions."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "Tests added: preserves_local_modification, deleted_peer, accessed_instance_deleted."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "The test exists in h4 and exercises the change."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "The test exists in h4 and exercises the deleted-peer path."
+      }
+    ],
+    "missed": "The fetch_many change also skips instances that already have the field loaded and skips peers without a pk. That skip is covered by the new test_fetch_peers_skips_peer_without_pk.",
+    "accuracy": 4,
+    "accuracyWhy": "The core claims are correct. Several details are imprecise: the summary's 'deleted peer values', the scene 3 and 4 titles, and the 5.shown2 claim that missing rows raise DoesNotExist, which is true only for the accessed instance.",
+    "clarity": 4,
+    "clarityWhy": "A reviewer learns what changed, why, and where to look (h1 and h2). The two code scenes are muddled by their titles, and the script doesn't explain that a deleted peer is skipped while a deleted accessed instance raises DoesNotExist."
+  }
+}

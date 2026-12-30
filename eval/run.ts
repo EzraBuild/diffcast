@@ -77,7 +77,10 @@ async function write(e: Entry): Promise<void> {
   const { owner, repo, number } = parseSpec(e.pr);
   const ctx = await gatherContext(localOctokit(), owner, repo, number);
   const t0 = performance.now();
-  const res = await generateScript(model, ctx);
+  const waits = model.retried?.length ?? 0;
+  const res = await generateScript(model, ctx).finally(() => {
+    for (const w of model.retried?.slice(waits) ?? []) console.log(`${e.pr}: ${w}`);
+  });
   const seconds = Math.round((performance.now() - t0) / 1000);
   if (model.switched) throw new Error(`${model.name} wrote it because ${model.switched}`);
   await save({

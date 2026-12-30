@@ -1,0 +1,316 @@
+{
+  "pr": "sveltejs/svelte#19743",
+  "title": "feat: deprecate actions (`use:`) in favour of attachments (`{@attach …}`)",
+  "lines": 97,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 14,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 8,
+  "drafts": [
+    {
+      "seconds": 7.8,
+      "outputTokens": 1260,
+      "began": 4.2
+    }
+  ],
+  "words": 88,
+  "script": {
+    "summary": "This PR deprecates actions (`use:`) in favour of attachments (`{@attach ...}`) and adds compiler warnings for them.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Deprecate actions in favour of attachments",
+        "subtitle": "Reverting an early merge of action deprecation",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This PR deprecates actions in favour of attachments, reverting an early merge.",
+            "refs": [
+              "pr",
+              "commits"
+            ]
+          },
+          {
+            "text": "All 15 CI checks passed successfully.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Spread across documentation, compiler, and types",
+        "subtitle": "Files changed across core packages and docs",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Changes span documentation, compiler warnings, public action types, and test suites.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Emit compiler warning for deprecated actions",
+        "subtitle": "Visitor and warning definition updates",
+        "hunk": "h8",
+        "focus": [
+          {
+            "from": 10,
+            "to": 13
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`UseDirective` now invokes `w.action_deprecated` when visiting action nodes.",
+            "refs": [
+              "h8"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Add warning message and documentation",
+        "subtitle": "New `action_deprecated` warning definition",
+        "hunk": "h10",
+        "focus": [
+          {
+            "from": 8,
+            "to": 10
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`action_deprecated` is added to warnings with a link to documentation.",
+            "refs": [
+              "h10"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Mark action types as deprecated",
+        "subtitle": "TypeScript definitions updated with deprecation tags",
+        "hunk": "h6",
+        "focus": [
+          {
+            "from": 4,
+            "to": 6
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`ActionReturn` and `Action` in `public.d.ts` are marked deprecated, pointing users to attachments.",
+            "refs": [
+              "h6",
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Validate warnings and type definitions",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify warning output matches validator test expectations.",
+            "refs": [
+              "h13",
+              "h15"
+            ]
+          },
+          {
+            "text": "Check `@deprecated` annotations in TypeScript definitions.",
+            "refs": [
+              "h6",
+              "h7",
+              "h16",
+              "h17"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that all new validator tests expect the correct `action_deprecated` warning message.",
+            "refs": [
+              "h13",
+              "h15"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing instructions",
+        "subtitle": "Run validation and runtime tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run validator tests to confirm warnings trigger on `use:` usage.",
+            "refs": [
+              "h13",
+              "h15"
+            ]
+          },
+          {
+            "text": "Run custom-elements browser tests.",
+            "refs": [
+              "h11"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the validator and browser test suites to check that action usage correctly triggers the new warning.",
+            "refs": [
+              "h11",
+              "h13",
+              "h15"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": "UseDirective calls w.action_deprecated; changeset says deprecate actions."
+      },
+      {
+        "id": "1.title",
+        "verdict": "imprecise",
+        "why": "Title is a revert-of-revert re-landing the deprecation; 'Reverting an early merge' is roughly the PR description (original merged too early), but the PR itself is Revert of Revert, re-applying the feature."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "imprecise",
+        "why": "The PR re-applies the deprecation by reverting a revert; it doesn't revert an early merge itself. The description says the original should have been merged later, so it's loosely right but the direction is muddled."
+      },
+      {
+        "id": "1.said2",
+        "verdict": "supported",
+        "why": "CI: 15 passed, 0 failed, 0 pending."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "Files span docs, compiler, types, tests."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "Docs, warnings.js/UseDirective, action/public.d.ts, and validator tests are all changed."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "h8 adds the warning call; h9/h10 define it."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": "h8: w.action_deprecated(node) at start of UseDirective visitor."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "h9/h10 add the action_deprecated warning definition; docs added in h4/h5."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "imprecise",
+        "why": "The warning is added to codes and a function in warnings.js; the message text links to https://svelte.dev/e/action_deprecated, and the docs are in template.md/compile-warnings.md, not in warnings.js itself with a docs link to attachments."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "h6/h7 add @deprecated tags."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "h6 and h7 add @deprecated to ActionReturn and Action pointing to attachments."
+      },
+      {
+        "id": "6.title",
+        "verdict": "supported",
+        "why": "Reasonable checklist heading; validator tests and type defs are in the PR."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "Validator tests action-deprecated and runes-legacy-syntax-warnings expect the action_deprecated message."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "supported",
+        "why": "Matches the warnings.json files."
+      },
+      {
+        "id": "6.shown2",
+        "verdict": "supported",
+        "why": "@deprecated annotations added in public.d.ts and index.d.ts."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": "Validator and runtime browser tests are touched."
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": "Validator tests and custom-elements browser test config were updated to expect the warning."
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": "Validator tests cover use: warnings."
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": "h11 modifies the custom-elements action sample to expect the warning."
+      }
+    ],
+    "missed": "The script omits that the deprecation docs recommend `fromAction` from `svelte/attachments` for migration, and that the warning fires for every `use:` directive, including in runes mode.",
+    "accuracy": 4,
+    "accuracyWhy": "Core claims are right. Two statements are imprecise: the revert framing (1.said1) and the docs-link claim (4.said1).",
+    "clarity": 4,
+    "clarityWhy": "The change, its location and the tests come across clearly. The revert-of-revert history is muddled, and the script never mentions the `fromAction` migration path."
+  }
+}

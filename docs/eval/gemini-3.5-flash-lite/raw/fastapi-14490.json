@@ -1,0 +1,234 @@
+{
+  "pr": "fastapi/fastapi#14490",
+  "title": "🐛 Fix OpenAPI for response model with nested computed field",
+  "lines": 420,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 3,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 9,
+  "drafts": [
+    {
+      "seconds": 9.2,
+      "outputTokens": 828,
+      "began": 7
+    }
+  ],
+  "words": 52,
+  "script": {
+    "summary": "This pull request fixes incorrect OpenAPI schemas for nested models and dataclasses with computed fields by recursively checking computed fields.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Fix OpenAPI for Nested Computed Fields",
+        "subtitle": "Updates schema generation for nested computed fields",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request fixes OpenAPI generation for models with nested computed fields.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Add Recursive Check",
+        "subtitle": "Checks annotations recursively for computed fields",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 4,
+            "to": 22
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`_annotation_has_computed_fields` recursively inspects model annotations to detect any nested computed fields.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Update Computed Fields Check",
+        "subtitle": "Uses annotation helper for validation",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 25,
+            "to": 34
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`_has_computed_fields` now delegates to `_annotation_has_computed_fields` to check field annotations.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Checklist",
+        "subtitle": "Checklist of potential edge cases",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check recursive handling of `BaseModel` subclasses in `_annotation_has_computed_fields`.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Verify dataclass core schema checks for computed fields.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that recursive model traversal handles cyclic definitions correctly.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing Changes",
+        "subtitle": "New regression tests added",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run pytest on `tests/test_computed_fields.py`.",
+            "refs": [
+              "commits"
+            ]
+          },
+          {
+            "text": "Run pytest on `tests/test_openapi_separate_input_output_schemas.py`.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the test suite to verify input and output OpenAPI schemas.",
+            "refs": [
+              "commits"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "imprecise",
+        "why": "The fix recursively checks nested BaseModel annotations. Dataclasses are handled only by checking the top-level core schema's computed_fields (h1), not by recursion. The PR says nested dataclasses in a list are not handled."
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": "The PR title is 'Fix OpenAPI for response model with nested computed field'."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "imprecise",
+        "why": "The PR fixes OpenAPI generation for models that contain nested models with computed fields. That only matters when separate_input_output_schemas=False. 'Models with nested computed fields' is roughly right but leaves out that condition."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": "h1 adds a recursive helper that checks annotations for computed fields."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "imprecise",
+        "why": "The helper does recurse, but it inspects BaseModel subclasses and the generic args of annotations (list, Optional, etc.). It tracks known_models to stop cycles. It does not recurse into dataclasses."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": "_has_computed_fields now calls the annotation helper."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "imprecise",
+        "why": "_has_computed_fields delegates to the helper only as a fallback. It first checks the dataclass or top-level core schema's computed_fields and returns True if any exist. The delegation is also not used for 'validation' as such. It decides whether to override the schema mode."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": "It is a reviewer checklist of edge cases."
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "The known_models set guards against cycles. The recursive tests (h4, h6) cover cyclic models."
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": "This points to the BaseModel recursion in _annotation_has_computed_fields (h1)."
+      },
+      {
+        "id": "4.shown2",
+        "verdict": "supported",
+        "why": "This points to the core-schema check for computed_fields added to _has_computed_fields (h1)."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": "The PR adds regression tests."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": "The tests check the input and output OpenAPI schemas."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "tests/test_computed_fields.py has the new nested and recursive tests."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "tests/test_openapi_separate_input_output_schemas.py has the new dataclass and list tests."
+      }
+    ],
+    "missed": "The script never says the bug only occurs with separate_input_output_schemas=False. In that mode the response model wrongly reused the Input schema. It also leaves out that a list of dataclasses is explicitly left unfixed. The PR also caches results to avoid rebuilding schemas per route (h7), and the script doesn't mention that.",
+    "accuracy": 4,
+    "accuracyWhy": "Nothing is wrong or unsupported. Several statements are imprecise: the summary overstates the recursion as covering dataclasses, and 3.said1 omits that the direct core-schema check runs first.",
+    "clarity": 3,
+    "clarityWhy": "The main change comes across, but the script doesn't explain the actual bug (the Input ref in the response schema), the separate_input_output_schemas=False condition, or how the check feeds override_mode. The reviewer would need the diff to understand how it works."
+  }
+}

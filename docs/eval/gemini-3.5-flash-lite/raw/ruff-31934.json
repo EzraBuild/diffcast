@@ -1,0 +1,257 @@
+{
+  "pr": "astral-sh/ruff#31934",
+  "title": "[ty] Skip comparing bounds with disjoint literal type arguments",
+  "lines": 45,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 2,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 21,
+  "drafts": [
+    {
+      "seconds": 12.4,
+      "outputTokens": 1044,
+      "began": 10.1
+    },
+    {
+      "seconds": 8.7,
+      "outputTokens": 983,
+      "began": 6.9
+    }
+  ],
+  "words": 84,
+  "script": {
+    "summary": "This pull request skips comparing bounds with disjoint literal type arguments in `ty` to improve constraint inference performance.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Skip comparing bounds with disjoint literals",
+        "subtitle": "rruff/ty-incomparable-literal-bounds",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request skips comparing lower bounds with disjoint literal type arguments [ref: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Spread across two files",
+        "subtitle": "Constraints logic and specialization helpers",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "The changes modify two files under `crates/ty_python_semantic/src/types/` [ref: pr].",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Sequent constraints mapping check",
+        "subtitle": "Handling nominal instances",
+        "hunk": "h2",
+        "focus": [
+          {
+            "from": 8,
+            "to": 18
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "In `sequents.rs`, `Type::NominalInstance` checks if ordinary classes share the same origin and an incomparable literal argument [ref: h2].",
+            "refs": [
+              "h2"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Specialization literal argument check",
+        "subtitle": "Comparing generic specializations",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 10,
+            "to": 28
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`has_incomparable_literal_argument` in `generics.rs` checks that tuple, materialization, and literal types satisfy the disjointness check [ref: h3].",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer focus",
+        "subtitle": "Check disjointness logic carefully",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify that `has_incomparable_literal_argument` correctly skips tuple and materialization kinds [ref: h3].",
+            "refs": [
+              "h3"
+            ]
+          },
+          {
+            "text": "Check that ordinary classes match origin before comparing specializations [ref: h2].",
+            "refs": [
+              "h2"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Reviewers should verify that tuple and materialization kinds are correctly bypassed during ordinary class origin checks [ref: h2, h3].",
+            "refs": [
+              "h2",
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "CI and performance verification",
+        "subtitle": "Verify passing checks",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Ensure all 55 CI tests pass successfully [ref: ci].",
+            "refs": [
+              "ci"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "All 55 tests passed in CI [ref: ci].",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "imprecise",
+        "why": "Title includes a garbled branch name 'rruff/ty-incomparable-literal-bounds'; actual branch is charlie/ty-incomparable-literal-bounds. Gist matches the PR title."
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": "Both files are under crates/ty_python_semantic/src/types/ (constraints/sequents.rs and generics.rs)."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "imprecise",
+        "why": "The h2 hunk matches NominalInstance, requires both to be ClassType::Generic with the same origin, then calls has_incomparable_literal_argument on the specializations. It's only for generic classes and applies to ConcreteLower bounds of the same typevar; roughly right but loose."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "wrong",
+        "why": "The function returns false (bails out) if either specialization is a tuple or has a materialization kind. It then returns true if any positional argument pair are disjoint literals. It does not check that tuple/materialization 'satisfy' the disjointness check."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "imprecise",
+        "why": "Tuple and materialization bypass happens in has_incomparable_literal_argument (h3), not in the ordinary class origin check in h2; the statement conflates them."
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "h3 returns false for tuple_inner and materialization_kind."
+      },
+      {
+        "id": "5.shown2",
+        "verdict": "supported",
+        "why": "h2 checks left.origin(db) == right.origin(db) before comparing specializations."
+      },
+      {
+        "id": "6.title",
+        "verdict": "imprecise",
+        "why": "CI status is shown (55 passed), but the title also promises performance verification, which the script doesn't show; the PR has benchmark numbers but they aren't CI."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "imprecise",
+        "why": "CI shows 55 checks passed, 0 failed, but these are CI checks, not necessarily 'tests'."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "imprecise",
+        "why": "CI reports 55 checks, not specifically tests, and it is not a step that exercises the change."
+      }
+    ],
+    "missed": "The motivation and measured effect: frozenset[Literal[...]] bounds were compared pairwise (11,935 pairs on App Reviews), and the change gives ~10% fewer instructions there and 7.3% on Bleach, with negligible average change elsewhere.",
+    "accuracy": 2,
+    "accuracyWhy": "Statement 4.said1 is wrong about the helper's behavior. It's a main-change detail: tuple and materialization cases make it return false, not satisfy the check. Several other statements are imprecise.",
+    "clarity": 3,
+    "clarityWhy": "The script names the files and the two checks, but it omits why (the performance cost of pairwise comparison) and the concrete frozenset example. It also garbles how the helper works."
+  }
+}

@@ -1,0 +1,239 @@
+{
+  "pr": "laravel/framework#62970",
+  "title": "[13.x] Restore automatic eager loading for unserialized collections",
+  "lines": 78,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 2,
+  "shape": "normal",
+  "turns": 2,
+  "cut": 0,
+  "seconds": 9,
+  "drafts": [
+    {
+      "seconds": 3.2,
+      "outputTokens": 885,
+      "began": 0.7
+    },
+    {
+      "seconds": 6.1,
+      "outputTokens": 880,
+      "began": 3.8
+    }
+  ],
+  "words": 62,
+  "script": {
+    "summary": "Restore automatic eager loading for unserialized collections by adding a wakeup method and integration tests.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Restore automatic eager loading",
+        "subtitle": "Collections now autoload relations after unserialization",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "This pull request restores automatic eager loading for unserialized collections.",
+            "refs": [
+              "pr"
+            ]
+          },
+          {
+            "text": "All 65 tests passed.",
+            "refs": [
+              "ci"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Wakeup handler in Collection",
+        "subtitle": "src/Illuminate/Database/Eloquent/Collection.php",
+        "hunk": "h1",
+        "focus": [
+          {
+            "from": 10,
+            "to": 23
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`__wakeup` checks if automatic eager loading is enabled and sets up relationship autoloading for each model.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Integration tests for cached collections",
+        "subtitle": "tests/Integration/Database/EloquentModelRelationAutoloadTest.php",
+        "hunk": "h3",
+        "focus": [
+          {
+            "from": 4,
+            "to": 29
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`testRelationAutoloadForCachedCollection` asserts that fetching cached collections uses a single query.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer checklist",
+        "subtitle": "Verify serialization behavior and test coverage",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Check if `__wakeup` correctly checks `Model::isAutomaticallyEagerLoadingRelationships()`.",
+            "refs": [
+              "h1"
+            ]
+          },
+          {
+            "text": "Ensure nested relations also trigger autoloading properly.",
+            "refs": [
+              "h3"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify that `__wakeup` correctly checks if automatic eager loading is enabled.",
+            "refs": [
+              "h1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "How to test",
+        "subtitle": "Run the integration test suite",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `tests/Integration/Database/EloquentModelRelationAutoloadTest.php`.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the integration tests to verify the cache relation autoloading behaviour.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said2",
+        "verdict": "imprecise",
+        "why": "CI shows 65 passed, 0 failed, but these are CI checks, not necessarily '65 tests'; the PR says 'ci: 65 passed'."
+      },
+      {
+        "id": "2.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.said1",
+        "verdict": "imprecise",
+        "why": "__wakeup returns early if auto eager loading is disabled, otherwise sets an autoload callback (autoloadRelationsUsing) on each Model item. Gist is right; it only does so for Model instances."
+      },
+      {
+        "id": "3.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.said1",
+        "verdict": "imprecise",
+        "why": "The test asserts one query when iterating over the unserialized cached collection's comments (lazy loading of comments for all posts), not 'fetching' the cached collection. Also there's a second nested test not mentioned."
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": "h1 lines 12-14 check Model::isAutomaticallyEagerLoadingRelationships() and return early."
+      },
+      {
+        "id": "4.shown1",
+        "verdict": "supported",
+        "why": "Matches h1 line 12."
+      },
+      {
+        "id": "4.shown2",
+        "verdict": "supported",
+        "why": "testNestedRelationAutoloadForCachedCollection covers nested relations (comments -> likes) with a single query."
+      },
+      {
+        "id": "5.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.shown1",
+        "verdict": "supported",
+        "why": "Running that file exercises both new tests."
+      }
+    ],
+    "missed": "The script never explains the why: with a serializing cache store, unserialized models lose their autoload callback, so iterating them causes N+1 queries. It also doesn't say the fix applies only when automatic eager loading is on, and it doesn't mention the nested-relation test.",
+    "accuracy": 4,
+    "accuracyWhy": "Nothing is wrong. A few statements are imprecise: \"65 tests\" versus 65 CI checks, the wording of what the test asserts, and the loose description of what __wakeup does.",
+    "clarity": 3,
+    "clarityWhy": "The change is named and the code and test files are pointed out. But the script never explains the problem (an N+1 after unserializing from a serialized cache), how the callback is reattached, or what the second test covers."
+  }
+}

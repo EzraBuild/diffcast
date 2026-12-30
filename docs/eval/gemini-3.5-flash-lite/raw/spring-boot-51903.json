@@ -1,0 +1,293 @@
+{
+  "pr": "spring-projects/spring-boot#51903",
+  "title": "Support configuring the embedded LDAP listen address",
+  "lines": 129,
+  "writer": "gemini-3.5-flash-lite",
+  "files": 6,
+  "shape": "normal",
+  "turns": 1,
+  "cut": 0,
+  "seconds": 7,
+  "drafts": [
+    {
+      "seconds": 7.4,
+      "outputTokens": 1098,
+      "began": 4.7
+    }
+  ],
+  "words": 74,
+  "script": {
+    "summary": "Add spring.ldap.embedded.address to configure the embedded LDAP server's listen address and update client URL generation.",
+    "scenes": [
+      {
+        "type": "intro",
+        "title": "Configurable embedded LDAP address",
+        "subtitle": "Support spring.ldap.embedded.address for listeners",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Add `spring.ldap.embedded.address` so an embedded LDAP server can bind to one address.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "overview",
+        "title": "Files changed",
+        "subtitle": "Properties, configuration, documentation, and tests",
+        "hunk": "",
+        "focus": [],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Changes span properties, connection details, auto-configuration, documentation, and tests.",
+            "refs": [
+              "pr"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Properties and Auto-Configuration",
+        "subtitle": "Adding address property to embedded LDAP",
+        "hunk": "h10",
+        "focus": [
+          {
+            "from": 4,
+            "to": 9
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`EmbeddedLdapProperties` gains an `address` field of type `InetAddress`.",
+            "refs": [
+              "h10"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Configuring Listeners",
+        "subtitle": "Applying address to LDAP and LDAPS",
+        "hunk": "h4",
+        "focus": [
+          {
+            "from": 4,
+            "to": 4
+          },
+          {
+            "from": 11,
+            "to": 11
+          },
+          {
+            "from": 15,
+            "to": 15
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`createListenerConfig` applies the address to both LDAP and LDAPS listener configurations.",
+            "refs": [
+              "h4"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "code",
+        "title": "Connection Details Host",
+        "subtitle": "Formatting host and IPv6 addresses",
+        "hunk": "h7",
+        "focus": [
+          {
+            "from": 9,
+            "to": 16
+          }
+        ],
+        "items": [],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "`getHost` returns `localhost` for unset or wildcard addresses, and brackets IPv6 addresses.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "risks",
+        "title": "Reviewer Guidance",
+        "subtitle": "Check address handling and client URLs",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Verify InetAddress parsing and wildcard address checks.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Verify how wildcard and loopback addresses resolve in client connection URLs.",
+            "refs": [
+              "h7"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "test",
+        "title": "Testing",
+        "subtitle": "Run auto-configuration and connection details tests",
+        "hunk": "",
+        "focus": [],
+        "items": [
+          {
+            "text": "Run `EmbeddedLdapAutoConfigurationTests`.",
+            "refs": [
+              "h14"
+            ]
+          },
+          {
+            "text": "Run `EmbeddedLdapConnectionDetailsTests`.",
+            "refs": [
+              "h17"
+            ]
+          }
+        ],
+        "nodes": [],
+        "edges": [],
+        "narration": [
+          {
+            "text": "Run the new tests verifying the configured address and URL generation.",
+            "refs": [
+              "h14",
+              "h17"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "judgement": {
+    "verdicts": [
+      {
+        "id": "summary",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "1.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "2.title",
+        "verdict": "imprecise",
+        "why": "Files changed include properties, auto-configuration, connection details, docs and tests; 'configuration' is vague but roughly fine. Minor."
+      },
+      {
+        "id": "2.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "3.title",
+        "verdict": "imprecise",
+        "why": "Scene shows only h10 (properties); auto-configuration is not in that hunk."
+      },
+      {
+        "id": "3.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "4.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "5.title",
+        "verdict": "imprecise",
+        "why": "getHost formats hosts and brackets IPv6, fine, but it also handles localhost fallback; acceptable. Minor."
+      },
+      {
+        "id": "5.said1",
+        "verdict": "imprecise",
+        "why": "getHost returns localhost for null or any-local (wildcard) addresses and brackets IPv6, true. But loopback addresses are NOT mapped to localhost: they are written into the URL (tests: ldap://127.0.0.1). The PR description claims loopback keeps localhost, which the code contradicts; the statement omits this."
+      },
+      {
+        "id": "6.title",
+        "verdict": "imprecise",
+        "why": "Fine as guidance, but 'wildcard and loopback' resolution is the very point where the code and the PR description disagree."
+      },
+      {
+        "id": "6.said1",
+        "verdict": "supported",
+        "why": "Suggestion to verify wildcard and loopback handling would exercise the real discrepancy."
+      },
+      {
+        "id": "6.shown1",
+        "verdict": "imprecise",
+        "why": "'InetAddress parsing' is done by Spring binding, not in the diff; wildcard check is isAnyLocalAddress in h7."
+      },
+      {
+        "id": "7.title",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.said1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown1",
+        "verdict": "supported",
+        "why": ""
+      },
+      {
+        "id": "7.shown2",
+        "verdict": "supported",
+        "why": ""
+      }
+    ],
+    "missed": "The code does not do what the PR description says for loopback and zone IDs: loopback addresses are written into the URL (127.0.0.1, [0:0:0:0:0:0:0:1]), not mapped to localhost. The zone '%' is not encoded as %25 (the test expects %5). The script never mentions this mismatch.",
+    "accuracy": 3,
+    "accuracyWhy": "The statements are mostly true, but 5.said1 leaves out that loopback is not mapped to localhost. The PR description says it is, and the PR's code and tests show it isn't. Several titles are imprecise, which adds up.",
+    "clarity": 4,
+    "clarityWhy": "The script clearly covers the property, the listener wiring and the URL host logic. The risk scene is vague and never names the loopback and zone-ID discrepancy."
+  }
+}
