@@ -24,6 +24,12 @@ const TIMEOUT_MS = 120_000;
  * its fallback answered in 1 s.
  */
 const FIRST_OUTPUT_MS = 75_000;
+/**
+ * Waits before asking the last model again after an overload. Gemini can send its overload
+ * inside the stream after the answer began, which the AI SDK does not retry. On 2026-12-30,
+ * 8 of 19 eval scripts failed that way, and each time the next one was written within 10 s.
+ */
+const RETRY_DELAYS_MS = [5_000, 10_000, 20_000];
 
 /** A model to try, with its provider options. */
 export interface ModelChoice {
@@ -81,20 +87,28 @@ export class AiSdkModel implements ScriptModel {
   private readonly timeoutMs: number;
   private readonly firstOutputMs: number;
   private readonly answers: LastAnswer | undefined;
+  private readonly retryDelaysMs: number[];
   private at = 0;
   /** Set when a model gave way to the next one, with why. */
   switched: string | undefined;
+  readonly retried: string[] = [];
 
   constructor(
     choices: ModelChoice | ModelChoice[],
     provider: string,
-    opts: { timeoutMs?: number; firstOutputMs?: number; answers?: LastAnswer } = {},
+    opts: {
+      timeoutMs?: number;
+      firstOutputMs?: number;
+      retryDelaysMs?: number[];
+      answers?: LastAnswer;
+    } = {},
   ) {
     this.choices = Array.isArray(choices) ? choices : [choices];
     if (this.choices.length === 0) throw new Error("No model to use");
     this.provider = provider;
     this.timeoutMs = opts.timeoutMs ?? TIMEOUT_MS;
     this.firstOutputMs = opts.firstOutputMs ?? FIRST_OUTPUT_MS;
+    this.retryDelaysMs = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
     this.answers = opts.answers;
   }
 
@@ -108,12 +122,29 @@ export class AiSdkModel implements ScriptModel {
   }
 
   async generate(req: ModelRequest, onPartial?: (draft: unknown) => void): Promise<ModelResult> {
+    let tries = 0;
     for (;;) {
       const last = this.at === this.choices.length - 1;
       try {
         return await this.ask(this.current, last, req, onPartial);
-      } catch (err) {
-        if (!(err instanceof ModelError) || !err.busy) throw err;
+      } catch (caught) {
+        if (!(caught instanceof ModelError) || !caught.busy) throw caught;
+        let err: ModelError = caught;
+        // With no model left to switch to, wait out a short spike, then ask again.
+        const wait = this.retryDelaysMs[tries];
+        if (last && err.passing && wait !== undefined) {
+          tries++;
+          this.retried.push(
+            `${this.current.name} ${err.busy}, so it was asked again after ${wait / 1000} s`,
+          );
+          await new Promise((r) => setTimeout(r, wait));
+          continue;
+        }
+        if (last && tries > 0) {
+          const s = this.retryDelaysMs.slice(0, tries).map((ms) => ms / 1000);
+          const when = s.length > 1 ? `${s.slice(0, -1).join(", ")} and ${s.at(-1)}` : `${s[0]}`;
+          err = new ModelError(`${err.message} Asked again after ${when} s.`, err.busy, true);
+        }
         // Name every model that was tried, not only the last one's answer.
         if (last && this.switched)
           throw new ModelError(`Every model was busy: ${this.switched}; ${err.message}`, err.busy);
@@ -287,10 +318,12 @@ export function explain(err: unknown, at: ExplainContext): Error {
         return new ModelError(
           `${model} is overloaded (HTTP ${s})${detail ? `: ${detail}` : "."}${later}`,
           `was overloaded (HTTP ${s})`,
+          true,
         );
       return new ModelError(
         `${model} is having problems (HTTP ${s})${detail ? `: ${detail}` : "."}${later}`,
         `failed (HTTP ${s})`,
+        true,
       );
     }
     return new ModelError(
@@ -332,8 +365,16 @@ function claudeOptions(model: string): ProviderOptions {
   return { anthropic };
 }
 
+/** How long to wait before asking a busy last model again; tests make it short. */
+type Waits = { retryDelaysMs?: number[] };
+
 /** Claude, then each fallback in turn when one is overloaded or too slow. */
-export function anthropicModel(model: string, apiKey: string, fallbacks: string[] = []) {
+export function anthropicModel(
+  model: string,
+  apiKey: string,
+  fallbacks: string[] = [],
+  waits: Waits = {},
+) {
   const answers = new LastAnswer();
   const provider = createAnthropic({ apiKey, fetch: answers.fetch });
   const choices = [model, ...fallbacks].map((name) => ({
@@ -341,13 +382,18 @@ export function anthropicModel(model: string, apiKey: string, fallbacks: string[
     model: provider(name),
     options: claudeOptions(name),
   }));
-  return new AiSdkModel(choices, "Anthropic", { answers });
+  return new AiSdkModel(choices, "Anthropic", { answers, ...waits });
 }
 
 /** Gemini, then each fallback in turn when one is overloaded or too slow. */
-export function googleModel(model: string, apiKey: string, fallbacks: string[] = []) {
+export function googleModel(
+  model: string,
+  apiKey: string,
+  fallbacks: string[] = [],
+  waits: Waits = {},
+) {
   const answers = new LastAnswer();
   const provider = createGoogle({ apiKey, fetch: answers.fetch });
   const choices = [model, ...fallbacks].map((name) => ({ name, model: provider(name) }));
-  return new AiSdkModel(choices, "Google", { answers });
+  return new AiSdkModel(choices, "Google", { answers, ...waits });
 }

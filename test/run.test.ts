@@ -247,16 +247,23 @@ describe("run", () => {
 
   it("says which model it switched to, without claiming a failed one wrote the script", async () => {
     const t = setup({ env: { DIFFCAST_SCRIPT_FILE: "" } });
+    const logs: string[] = [];
     const model: ScriptModel = {
       name: "gemini-3.5-flash-lite",
       switched: "gemini-3.8-flash was overloaded (HTTP 503)",
+      retried: ["gemini-3.5-flash-lite was overloaded (HTTP 503), so it was asked again after 5 s"],
       generate: async () => ({
         object: sampleScript(),
         usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
       }),
     };
     // The sample script does not fit this PR, so the run ends with a ScriptError.
-    await run({ ...t.base, model, render: async () => video() }).catch(() => {});
+    await run({ ...t.base, model, log: (l) => logs.push(l), render: async () => video() }).catch(
+      () => {},
+    );
+    expect(logs).toContain(
+      "gemini-3.5-flash-lite was overloaded (HTTP 503), so it was asked again after 5 s.",
+    );
     const warned = t.warnings.join("\n");
     expect(warned).toContain(
       "Switched to gemini-3.5-flash-lite because gemini-3.8-flash was overloaded (HTTP 503).",

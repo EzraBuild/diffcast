@@ -25,6 +25,8 @@ export interface ScriptModel {
   readonly name: string;
   /** Set when the first model gave way to another, with why: "gemini-3.8-flash was overloaded (HTTP 503)". */
   readonly switched?: string | undefined;
+  /** Each wait for a busy model before it was asked again, for the log. */
+  readonly retried?: readonly string[];
   /**
    * `onPartial` gets the answer as it grows, if the backend streams. Its last sentence may
    * be cut off mid-word, and nothing in it is checked yet.
@@ -40,9 +42,12 @@ export class ModelError extends Error {
    * better: a short reason like "was overloaded (HTTP 503)".
    */
   readonly busy: string | undefined;
+  /** Set when the same model may answer in a few seconds, such as after an overload spike. */
+  readonly passing: boolean;
 
-  constructor(message: string, busy?: string) {
+  constructor(message: string, busy?: string, passing = false) {
     super(message);
     this.busy = busy;
+    this.passing = passing;
   }
 }
