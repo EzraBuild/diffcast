@@ -301,15 +301,38 @@ describe("generateScript", () => {
     const lines = draftLines({
       history: [["the number 1001 is not in the cited refs"], []],
       drafts: [
-        { seconds: 71.2, outputTokens: 3100 },
+        { seconds: 71.2, outputTokens: 3100, began: 64 },
         { seconds: 72, outputTokens: 3074 },
       ],
     });
     expect(lines).toEqual([
-      "  draft 1: 71.2 s, 3100 tokens out, 1 problem",
+      "  draft 1: 71.2 s (script began at 64 s), 3100 tokens out, 1 problem",
       "    the number 1001 is not in the cited refs",
       "  draft 2: 72 s, 3074 tokens out, passed",
     ]);
+  });
+
+  it("notes when the script began, so thinking can be told from waiting", async () => {
+    let first = true;
+    const thinking: ScriptModel = {
+      name: "thinker",
+      async generate(_req, onPartial) {
+        await new Promise((r) => setTimeout(r, 250));
+        onPartial?.({ scenes: [] });
+        if (first) onPartial?.({ scenes: [{}] });
+        first = false;
+        return { object: good(), usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+      },
+    };
+    const seen: boolean[] = [];
+    const res = await generateScript(thinking, ctx, { onDraft: (_d, done) => seen.push(done) });
+    const began = res.drafts[0]?.began ?? 0;
+    expect(began).toBeGreaterThanOrEqual(0.2);
+    expect(began).toBeLessThanOrEqual(res.drafts[0]?.seconds ?? 0);
+    expect(seen).toEqual([false, false, true]);
+    // A model that does not stream has no start to report.
+    const quiet = await generateScript(scripted(good()), ctx);
+    expect(quiet.drafts[0]).not.toHaveProperty("began");
   });
 
   it("repairs output with the wrong shape", async () => {
